@@ -48,7 +48,7 @@
                 %th=t(:tarea_documentos_asociados)
                 %th=t(:estado)
             %tbody
-              - nombres_boton_fpl = { 'FPL-07' => 'Actualización financieras', 'FPL-08' => 'Actualización técnicas', 'FPL-09' => 'Actualización legal', 'FPL-10' => 'Formulario postulación' }
+              - nombres_boton_fpl = { 'FPL-01' => 'Postulación', 'FPL-07' => 'Actualización financieras', 'FPL-08' => 'Actualización técnicas', 'FPL-09' => 'Actualización legal', 'FPL-10' => 'Formulario postulación' }
               - tareas_con_revision_fpl = %w[FPL-07 FPL-08 FPL-09]
               - contador_revision_fpl = Hash.new(0)
               - fpl_actual = @instrumento&.fondo_produccion_limpia_id ? FondoProduccionLimpia.find_by(id: @instrumento.fondo_produccion_limpia_id) : nil
@@ -72,10 +72,7 @@
                   %td
                     - if current_user.is_ascc?
                       -# Botón de descarga de PDF Fondo Producción Limpia
-                      - if %w[FPL-01].include?(codigo_tarea)
-                        = link_to descargar_formulario_modificacion_fpl_fondo_produccion_limpia_path(ins[:id_instrumento], codigo_tarea: codigo_tarea, tarea_pendiente_id: ins[:pendiente]&.id), class: "btn-tabla-instrumentos" do
-                          = fa_icon 'file-pdf-o'
-                          = "Postulación"
+                      
                       - if existe_pdf_modificacion
                         = link_to descargar_formulario_modificacion_fpl_fondo_produccion_limpia_path(ins[:id_instrumento], codigo_tarea: codigo_tarea, tarea_pendiente_id: ins[:pendiente]&.id), class: "btn-tabla-instrumentos" do
                           = fa_icon 'file-pdf-o'
@@ -136,11 +133,7 @@
                           = vacio ? "Sin documentos aún" : __descargar_archivo(ins[:manifestacion_de_interes].archivo_pertinencia_factibilidad, ins[:manifestacion_de_interes], true, true, nil, "Ficha de Manifestacion", false, true)
 
                     - elsif @personas.present? && @personas.map(&:user_id).include?(current_user.id)
-                      - if %w[FPL-01].include?(codigo_tarea)
-                        = link_to descargar_formulario_modificacion_fpl_fondo_produccion_limpia_path(ins[:id_instrumento], codigo_tarea: codigo_tarea, tarea_pendiente_id: ins[:pendiente]&.id), class: "btn-tabla-instrumentos" do
-                          = fa_icon 'file-pdf-o'
-                          = "Postulación"
-                      - elsif existe_pdf_modificacion
+                      - if existe_pdf_modificacion
                         = link_to descargar_formulario_modificacion_fpl_fondo_produccion_limpia_path(ins[:id_instrumento], codigo_tarea: codigo_tarea, tarea_pendiente_id: ins[:pendiente]&.id), class: "btn-tabla-instrumentos" do
                           = fa_icon 'file-pdf-o'
                           = texto_boton_mod
