@@ -2613,20 +2613,33 @@
     function guardarArchivos(event, id_doc, nombreCampo, origen) {
       var archivoInput = document.getElementById(nombreCampo);
       var archivo = archivoInput.files[0];
+      if (!archivo) return;
+
       var formData = new FormData();
       formData.append('archivo', archivo);
       formData.append('nombre_campo', nombreCampo);
 
-      // Obtener el ID del flujo
       var Id = "#{@tarea_pendiente.nil? ? '' : @tarea_pendiente.id}";
       formData.append('id', Id);
+
+      // Buscar CSRF token de forma segura (meta tag -> input del form -> helper de Rails)
+      var metaToken = document.querySelector('meta[name="csrf-token"]');
+      var inputToken = document.querySelector('input[name="authenticity_token"]');
+      var csrfToken = (metaToken && metaToken.getAttribute('content')) ||
+                      (inputToken && inputToken.value) ||
+                      "#{form_authenticity_token}";
+
+      var headers = {
+        'Accept': 'application/json'
+      };
+      if (csrfToken) {
+        headers['X-CSRF-Token'] = csrfToken;
+      }
 
       fetch('/subir_documento', {
         method: 'POST',
         body: formData,
-        headers: {
-          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-        }
+        headers: headers
       })
       .then(response => {
         if (!response.ok) {
@@ -2635,12 +2648,11 @@
         return response.json();
       })
       .then(data => {
-        // Aquí puedes realizar alguna acción después de subir los documentos, como actualizar la interfaz de usuario
-        alert(data.message); // Muestra el mensaje de éxito
+        alert(data.message);
         actualizarContenidoDescarga(id_doc, event.target.value.split('\\').pop(), nombreCampo, origen, data.url);
       })
       .catch(error => {
-        alert(error.message); // Muestra el mensaje de error
+        alert(error.message);
       });
     }
 
