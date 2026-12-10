@@ -2465,6 +2465,8 @@ class FondoProduccionLimpiasController < ApplicationController
         tarea_pendiente_FPL_01.estado_tarea_pendiente_id = EstadoTareaPendiente::ENVIADA
         tarea_pendiente_FPL_01.save  
 
+        generar_formulario_modificacion_fpl(tarea_fondo_FPL_01.codigo, @flujo.id, @tarea_pendiente.id)
+
         msj = 'Postulación a Fondo de Producción Limpia enviada correctamente'
         format.js { flash.now[:success] = msj
           render js: "window.location='#{root_path}'"}
@@ -3745,6 +3747,38 @@ class FondoProduccionLimpiasController < ApplicationController
      
       #SE ENVIAR EL MAIL AL RESPONSABLE
       mdi = @manifestacion_de_interes
+
+      ## Graba comentarios en tabla comentario_flujos
+      correlativo = ComentarioFlujo.where(flujo_id: @tarea_pendiente.flujo_id, tarea_id: tarea_fondo_fpl_07.id).count + 1
+
+      ordinales = {
+        1 => "1era.",
+        2 => "2da.",
+        3 => "3era.",
+        4 => "4ta.",
+        5 => "5ta.",
+        6 => "6ta.",
+        7 => "7ma.",
+        8 => "8va.",
+        9 => "9na.",
+        10 => "10ma."
+      }
+      prefijo_ordinal = ordinales[correlativo] || "#{correlativo}ta."
+
+      custom_params_comentarios = {
+        cuestionario_flujos: {
+          flujo_id: @flujo.id,
+          user_id: @tarea_pendiente.user_id,
+          tarea_id: @tarea&.id,
+          comentario: "#{prefijo_ordinal} Modificación Observaciones financieras"
+        }
+      }
+
+      comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+      comentario.save
+
+      generar_formulario_modificacion_fpl(@tarea&.codigo, @flujo.id, @tarea_pendiente.id)
+
       @tarea_pendiente.pasar_a_siguiente_tarea 'A'
 
       respond_to do |format|
@@ -3939,6 +3973,38 @@ class FondoProduccionLimpiasController < ApplicationController
 
       #SE ENVIAR EL MAIL AL RESPONSABLE
       mdi = @manifestacion_de_interes
+
+      ## Graba comentarios en tabla comentario_flujos
+      correlativo = ComentarioFlujo.where(flujo_id: @tarea_pendiente.flujo_id, tarea_id: tarea_fondo_fpl_08.id).count + 1
+
+      ordinales = {
+        1 => "1era.",
+        2 => "2da.",
+        3 => "3era.",
+        4 => "4ta.",
+        5 => "5ta.",
+        6 => "6ta.",
+        7 => "7ma.",
+        8 => "8va.",
+        9 => "9na.",
+        10 => "10ma."
+      }
+      prefijo_ordinal = ordinales[correlativo] || "#{correlativo}ta."
+
+      custom_params_comentarios = {
+        cuestionario_flujos: {
+          flujo_id: @flujo.id,
+          user_id: @tarea_pendiente.user_id,
+          tarea_id: @tarea&.id,
+          comentario: "#{prefijo_ordinal} Modificación Observaciones técnicas"
+        }
+      }
+
+      comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+      comentario.save
+
+      generar_formulario_modificacion_fpl(@tarea&.codigo, @flujo.id, @tarea_pendiente.id)
+      
       @tarea_pendiente.pasar_a_siguiente_tarea 'A'
   
       respond_to do |format|
@@ -4046,6 +4112,38 @@ class FondoProduccionLimpiasController < ApplicationController
       
       #SE ENVIAR EL MAIL AL RESPONSABLE
       mdi = @manifestacion_de_interes
+
+      ## Graba comentarios en tabla comentario_flujos
+      correlativo = ComentarioFlujo.where(flujo_id: @tarea_pendiente.flujo_id, tarea_id: tarea_fondo_fpl_09.id).count + 1
+
+      ordinales = {
+        1 => "1era.",
+        2 => "2da.",
+        3 => "3era.",
+        4 => "4ta.",
+        5 => "5ta.",
+        6 => "6ta.",
+        7 => "7ma.",
+        8 => "8va.",
+        9 => "9na.",
+        10 => "10ma."
+      }
+      prefijo_ordinal = ordinales[correlativo] || "#{correlativo}ta."
+
+      custom_params_comentarios = {
+        cuestionario_flujos: {
+          flujo_id: @flujo.id,
+          user_id: @tarea_pendiente.user_id,
+          tarea_id: @tarea&.id,
+          comentario: "#{prefijo_ordinal} Modificación a Observaciones jurídicas"
+        }
+      }
+
+      comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+      comentario.save
+
+      generar_formulario_modificacion_fpl(@tarea&.codigo, @flujo.id, @tarea_pendiente.id)
+      
       @tarea_pendiente.pasar_a_siguiente_tarea 'A'
      
       respond_to do |format|
@@ -4139,6 +4237,9 @@ class FondoProduccionLimpiasController < ApplicationController
 
         #SE ENVIAR EL MAIL AL RESPONSABLE
         mdi = @manifestacion_de_interes
+
+        generar_formulario_modificacion_fpl(@tarea&.codigo, @flujo.id, @tarea_pendiente.id)
+
         @tarea_pendiente.pasar_a_siguiente_tarea 'A'
 
         respond_to do |format|
@@ -6103,6 +6204,205 @@ class FondoProduccionLimpiasController < ApplicationController
 
       rescue StandardError => e
         Rails.logger.error "=== [ERROR] #{e.class}: #{e.message} ==="
+        flash[:alert] = "Error al descargar PDF: #{e.message}"
+        redirect_to(request.referer || root_path)
+      end
+    end
+
+    def generar_formulario_modificacion_fpl(codigo_tarea_param = nil, flujo_id = nil, tarea_pendiente_id = nil)
+      @flujo = Flujo.find(flujo_id)
+      @fondo_produccion_limpia = FondoProduccionLimpia.find(@flujo.fondo_produccion_limpia_id)
+
+      tp_id = tarea_pendiente_id.presence || @tarea_pendiente&.id
+
+      codigo_tarea = codigo_tarea_param.presence ||
+                     params[:codigo_tarea].presence ||
+                     @tarea&.codigo ||
+                     (Tarea.find_by(id: params[:tarea_id])&.codigo if params[:tarea_id].present?)
+      codigo_tarea = codigo_tarea.to_s.strip.upcase.presence
+
+      if codigo_tarea.present? && !FondoProduccionLimpia::TAREAS_FORMULARIO_PDF.key?(codigo_tarea)
+        Rails.logger.warn "=== TAREA NO VÁLIDA PARA GENERAR FORMULARIO PDF: #{codigo_tarea} ==="
+        return nil
+      end
+
+      flujo_apl = Flujo.find(@fondo_produccion_limpia.flujo_apl_id)
+      manifestacion_de_interes = ManifestacionDeInteres.find(flujo_apl.manifestacion_de_interes_id)
+      nombre_tipo_instrumento = obtiene_nombre_tipo_instrumento(@flujo.tipo_instrumento_id)
+
+      comentarios = ComentarioFlujo.includes(:user).where(flujo_id: @flujo.id)
+
+      objetivo_especificos = ObjetivosEspecifico.where(flujo_id: @flujo.id).all
+      postulantes = EquipoTrabajo.where(flujo_id: @flujo.id, tipo_equipo: 3)
+      consultores = EquipoTrabajo.where(flujo_id: @flujo.id, tipo_equipo: [1, 2])
+
+      equipo_trabajos = EquipoTrabajo.where(flujo_id: @flujo.id, tipo_equipo: 4)
+      equipo_trabajo_hash = equipo_trabajos.group_by(&:registro_proveedores_id)
+      auditor_all = RegistroProveedor.where(id: equipo_trabajo_hash.keys)
+
+      auditores = auditor_all.map do |auditor|
+        {
+          auditor: auditor,
+          equipo_trabajo_ids: equipo_trabajo_hash[auditor.id].map(&:id),
+          valor_hh: equipo_trabajo_hash[auditor.id].map(&:valor_hh)
+        }
+      end
+
+      empresas = EquipoEmpresa.where(flujo_id: @flujo.id)
+      actividades = PlanActividad.actividad_detalle(@flujo.id)
+      costos = PlanActividad.costos(@flujo.id)
+      tipo_instrumento = @flujo.tipo_instrumento_id
+      costos_seguimiento = PlanActividad.costos_seguimiento(@flujo.id, tipo_instrumento)
+
+      aporte_micro = 0
+      aporte_pequena = 0
+      aporte_mediana = 0
+      tope_maximo = 0
+      confinanciamiento_empresa = nil
+
+      unless [TipoInstrumento::FPL_LINEA_1_1, TipoInstrumento::FPL_LINEA_5_1].include?(tipo_instrumento)
+        if [TipoInstrumento::FPL_LINEA_1_3, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_EVALUACION].include?(tipo_instrumento)
+          aporte_micro   = FondoProduccionLimpia::APORTE_MICRO_EMPRESA_L13
+          aporte_pequena = FondoProduccionLimpia::APORTE_PEQUEÑA_EMPRESA_L13
+          aporte_mediana = FondoProduccionLimpia::APORTE_MEDIANA_EMPRESA_L13
+          tope_maximo    = Gasto::TOPE_MAXIMO_SOLICITAR_EVALUACION_L1_3
+          obtiene_y_graba_empresas_adheridas(false)
+        else
+          aporte_micro   = FondoProduccionLimpia::APORTE_MICRO_EMPRESA
+          aporte_pequena = FondoProduccionLimpia::APORTE_PEQUEÑA_EMPRESA
+          aporte_mediana = FondoProduccionLimpia::APORTE_MEDIANA_EMPRESA
+
+          if [TipoInstrumento::FPL_LINEA_1_2_1, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO].include?(tipo_instrumento)
+            tope_maximo = Gasto::TOPE_MAXIMO_SOLICITAR_SEGUIMIENTO_L1_1
+          elsif [TipoInstrumento::FPL_LINEA_1_2_2, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO_2].include?(tipo_instrumento)
+            tope_maximo = Gasto::TOPE_MAXIMO_SOLICITAR_SEGUIMIENTO_L1_2
+            obtiene_y_graba_empresas_adheridas(false)
+          end
+        end
+
+        if @fondo_produccion_limpia.present?
+          tiene_empresas = @fondo_produccion_limpia.cantidad_micro_empresa != 0 ||
+                           @fondo_produccion_limpia.cantidad_pequeña_empresa != 0 ||
+                           @fondo_produccion_limpia.cantidad_mediana_empresa != 0
+
+          confinanciamiento_empresa = if tiene_empresas
+                                        FondoProduccionLimpia.calcular_suma_y_porcentaje(
+                                          @flujo.id, aporte_micro, aporte_pequena, aporte_mediana, tope_maximo
+                                        )
+                                      else
+                                        { 0 => 0, 1 => 1 }
+                                      end
+        end
+      end
+
+      begin
+        @fondo_produccion_limpia.generar_formulario_modificaciones_fpl(
+          objetivo_especificos, postulantes, consultores, empresas, actividades, costos, tipo_instrumento,
+          costos_seguimiento, confinanciamiento_empresa, @fondo_produccion_limpia, manifestacion_de_interes,
+          nombre_tipo_instrumento, comentarios, @empresas_adheridas_fpl, auditores, codigo_tarea, tp_id
+        )
+      rescue StandardError => e
+        Rails.logger.error "=== ERROR GENERANDO FORMULARIO MODIFICACIÓN FPL (#{codigo_tarea} - TP #{tp_id}): #{e.message} ==="
+        nil
+      end
+    end
+
+    def descargar_formulario_modificacion_fpl
+      Rails.logger.info "=== [RADAR 1] INICIANDO STREAMER FORMULARIO FPL ==="
+
+      flujo = Flujo.find(params[:id])
+      @fondo_produccion_limpia = FondoProduccionLimpia.find(flujo.fondo_produccion_limpia_id)
+
+      codigo_tarea = params[:codigo_tarea].to_s.strip.upcase.presence
+      tp_id        = params[:tarea_pendiente_id].presence
+
+      if codigo_tarea.present? && !FondoProduccionLimpia::TAREAS_FORMULARIO_PDF.key?(codigo_tarea)
+        flash[:alert] = "Tarea no válida para descargar formulario PDF: #{codigo_tarea}"
+        return redirect_to(request.referer || root_path)
+      end
+
+      nombre_archivo = @fondo_produccion_limpia.nombre_archivo_formulario(codigo_tarea, tp_id)
+
+      begin
+        uploader_class = Class.new(CarrierWave::Uploader::Base) do
+          def store_dir
+            "accion/public/uploads/fondo_produccion_limpia/formulario_fpl"
+          end
+        end
+
+        uploader = uploader_class.new
+        uploader.retrieve_from_store!(nombre_archivo)
+
+        # CASO DESARROLLO / DISCO LOCAL
+        ruta_en_disco = uploader.file&.path || uploader.path
+
+        rutas_candidatas = [
+          ruta_en_disco,
+          Rails.root.join("public", "accion", "public", "uploads", "fondo_produccion_limpia", "formulario_fpl", nombre_archivo),
+          Rails.root.join("accion", "public", "uploads", "fondo_produccion_limpia", "formulario_fpl", nombre_archivo),
+          Rails.root.join("public", "uploads", "fondo_produccion_limpia", "formulario_fpl", nombre_archivo)
+        ].compact
+
+        archivo_encontrado = rutas_candidatas.find { |ruta| File.exist?(ruta) }
+
+        if archivo_encontrado
+          Rails.logger.info "=== [RADAR LOCAL] FORMULARIO FPL ENCONTRADO EN DISCO: #{archivo_encontrado} ==="
+          return send_file archivo_encontrado,
+                           type: "application/pdf",
+                           disposition: "attachment",
+                           filename: nombre_archivo
+        end
+
+        # CASO PRODUCCIÓN / AZURE (Storage Remoto)
+        url_firmada = uploader.url.to_s
+        Rails.logger.info "=== [RADAR URL REMOTA FORMULARIO FPL] #{url_firmada} ==="
+
+        if url_firmada.start_with?("http://", "https://")
+          require 'net/http'
+          uri = URI.parse(url_firmada)
+
+          existe_en_azure = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
+            http.open_timeout = 10
+            http.read_timeout = 15
+            head_res = http.request(Net::HTTP::Head.new(uri.request_uri))
+            head_res.code.to_i == 200
+          end
+
+          unless existe_en_azure
+            Rails.logger.warn "=== [RADAR AZURE 404] No existe el blob #{nombre_archivo} en Azure ==="
+            flash[:alert] = "El documento PDF (#{codigo_tarea || 'FPL'}) aún no se encuentra disponible."
+            return redirect_to(request.referer || root_path)
+          end
+
+          response.headers['Content-Type'] = "application/pdf"
+          response.headers['Content-Disposition'] = "attachment; filename=\"#{nombre_archivo}\""
+          response.headers['X-Accel-Buffering'] = 'no'
+          response.headers['Cache-Control'] = 'no-cache'
+
+          Rails.logger.info "=== [RADAR 3] ABRIENDO STREAMING DIRECTO DESDE AZURE ==="
+          self.response_body = Enumerator.new do |yielder|
+            Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
+              http.read_timeout = 600
+              request = Net::HTTP::Get.new(uri.request_uri)
+
+              http.request(request) do |azure_response|
+                if azure_response.code.to_i == 200
+                  Rails.logger.info "=== [RADAR 4] CODIGO 200 OK. ENVIANDO PDF (#{nombre_archivo}) ==="
+                  azure_response.read_body { |chunk| yielder << chunk }
+                else
+                  Rails.logger.error "=== [ERROR AZURE #{azure_response.code}] #{azure_response.read_body} ==="
+                end
+              end
+            end
+          end
+          return
+        end
+
+        flash[:alert] = "El archivo PDF (#{nombre_archivo}) no fue encontrado ni localmente ni en Azure."
+        redirect_to(request.referer || root_path)
+
+      rescue StandardError => e
+        Rails.logger.error "=== [ERROR DESCARGA FORMULARIO FPL] #{e.class}: #{e.message} ==="
         flash[:alert] = "Error al descargar PDF: #{e.message}"
         redirect_to(request.referer || root_path)
       end

@@ -297,6 +297,8 @@ Rails.application.routes.draw do
   #Descargar postulación
   get ':id/descargar_formulario_fpl', to: "fondo_produccion_limpias#descargar_formulario_fpl", as: :descargar_formulario_fpl_fondo_produccion_limpia
 
+  # Descargar postulación modificada asociada a tarea_pendiente
+  get ':id/descargar_formulario_modificacion_fpl(/:codigo_tarea)(/:tarea_pendiente_id)', to: 'fondo_produccion_limpias#descargar_formulario_modificacion_fpl', as: :descargar_formulario_modificacion_fpl_fondo_produccion_limpia
 
   #Tarea FPL-02
   get ':id/revisor', to: "fondo_produccion_limpias#revisor", as: :revisor_fondo_produccion_limpia

@@ -170,8 +170,7 @@ class FondoProduccionLimpia < ApplicationRecord
     self.pdf_sub_titulo_formato(pdf, rut_beneficiario)
     self.pdf_separador(pdf, 10)
 
-    self.pdf_titulo_formato(pdf, I18n.t(:observaciones))
-    self.pdf_sub_titulo_formato(pdf, "Observaciones y comentarios anteriores")
+    self.pdf_titulo_formato(pdf, I18n.t(:registro_de_creación_y_modificaciones))
     self.pdf_tabla_observaciones(pdf, comentarios)
     self.pdf_separador(pdf, 10)
 
@@ -597,6 +596,12 @@ class FondoProduccionLimpia < ApplicationRecord
     self.pdf_sub_titulo_formato(pdf, beneficiario)
     self.pdf_sub_titulo_formato(pdf, rut_beneficiario)
     self.pdf_separador(pdf, 10)
+
+    if comentarios.present?
+      self.pdf_titulo_formato(pdf, I18n.t(:registro_de_creación_y_modificaciones))
+      self.pdf_tabla_observaciones(pdf, comentarios)
+      self.pdf_separador(pdf, 10)
+    end
 
     self.pdf_titulo_formato(pdf, I18n.t(:propuesta_tecnica))
     self.pdf_sub_titulo_formato(pdf, "Objetivos del proyecto")
@@ -1628,7 +1633,7 @@ class FondoProduccionLimpia < ApplicationRecord
   def pdf_tabla_observaciones(pdf, comentarios)
      begin
       # Encabezados de la tabla
-      headers = ["Fecha y Hora", "Usuario", "Tarea", "Comentario"]
+      headers = ["Descripción", "Fecha y Hora", "Responsable"]
 
       # Datos de la tabla
       data = [headers] # Comienza con los encabezados
@@ -1636,14 +1641,13 @@ class FondoProduccionLimpia < ApplicationRecord
       # Agregar cada objetivo específico a la tabla
       comentarios.each do |resp|
         fila = [
-          resp[:created_at].strftime('%d-%m-%Y %H:%M:%S'),
-          resp.user.nombre_completo,
-          resp.tarea.codigo,
-          resp[:comentario]
+          resp[:comentario],
+          resp[:created_at].strftime('%d-%m-%Y %H:%M:%S'), 
+          resp.user.nombre_completo
         ]
         data << fila
       end
-      pdf.table(data, header: true, column_widths: [127, 127, 127, 127], cell_style: { size: 9, padding: [4, 8] }) do |table|
+      pdf.table(data, header: true, column_widths: [170, 170, 170], cell_style: { size: 9, padding: [4, 8] }) do |table|
         # Sin estilos adicionales por ahora
       end
 
@@ -3332,6 +3336,316 @@ class FondoProduccionLimpia < ApplicationRecord
     else
       nil
     end
+  end
+
+  TAREAS_FORMULARIO_PDF = {
+    "FPL-01" => "fpl_01",
+    "FPL-07" => "fpl_07",
+    "FPL-08" => "fpl_08",
+    "FPL-10" => "fpl_10"
+  }.freeze
+
+  def nombre_archivo_formulario(codigo_tarea = nil, tarea_pendiente_id = nil)
+    clave  = codigo_tarea.to_s.strip.upcase
+    sufijo = TAREAS_FORMULARIO_PDF[clave]
+
+    if sufijo.present? && tarea_pendiente_id.present?
+      "formulario_#{sufijo}_#{self.id}_#{tarea_pendiente_id}.pdf" # Ej: formulario_fpl_07_123_22740.pdf
+    elsif sufijo.present?
+      "formulario_#{sufijo}_#{self.id}.pdf"
+    else
+      "formulario_fpl_#{self.id}.pdf"
+    end
+  end
+
+  def generar_formulario_modificaciones_fpl(objetivo_especificos = nil, postulantes = nil, consultores = nil, empresa = nil, planes = nil, costos = nil, tipo_instrumento = nil,
+                            costos_seguimiento = nil, confinanciamiento_empresa = nil, fondo_produccion_limpia = nil, manifestacion_de_interes = nil, nombre_tipo_instrumento = nil,
+                            comentarios = nil, adheridas = nil, auditor = nil, codigo_tarea = nil, tarea_pendiente_id = nil)
+    require 'stringio'
+
+    pdf = Prawn::Document.new(
+      top_margin: 85,
+      bottom_margin: 25,
+      left_margin: 36,
+      right_margin: 36
+    )
+
+    # =========================================================================
+    # CONFIGURACIÓN ROBUSTA DE FUENTES (DejaVuSans)
+    # =========================================================================
+    font_path_regular = Rails.root.join("app/assets/fonts/DejaVuSans.ttf").to_s
+    font_path_bold    = Rails.root.join("app/assets/fonts/DejaVuSans-Bold.ttf").to_s
+    bold_file = File.exist?(font_path_bold) ? font_path_bold : font_path_regular
+
+    pdf.font_families.update(
+      "DejaVuSans" => { normal: font_path_regular, bold: bold_file },
+      "OpenSans" => { normal: font_path_regular, bold: bold_file },
+      "OpenSans-Bold" => { normal: bold_file, bold: bold_file }
+    )
+    pdf.font "DejaVuSans"
+
+    # =========================================================================
+    # HEADER FIJO
+    # =========================================================================
+    titulo_header = if codigo_tarea.present?
+                      "FORMULARIO FONDO PRODUCCIÓN LIMPIA (#{codigo_tarea.to_s.upcase})"
+                    else
+                      "FORMULARIO FONDO PRODUCCIÓN LIMPIA"
+                    end
+
+    pdf.repeat :all do
+      pdf.canvas do
+        pdf.bounding_box [36, pdf.bounds.top - 20], width: pdf.bounds.width - 72, height: 45 do
+          logo_header = Rails.root.join("app/assets/images/logo-ascc-nuevo.png")
+          pdf.image logo_header, width: 110 if File.exist?(logo_header)
+
+          pdf.bounding_box [pdf.bounds.left, pdf.bounds.bottom + 12], width: pdf.bounds.width do
+            pdf.font "DejaVuSans", style: :bold do
+              pdf.text titulo_header, size: 9.5, color: "003DA6", align: :right
+            end
+          end
+
+          pdf.stroke do
+            pdf.stroke_color '003DA6'
+            pdf.line_width 2.5
+            pdf.stroke_horizontal_rule
+          end
+        end
+      end
+    end
+
+    # =========================================================================
+    # CONTENIDO
+    # =========================================================================
+    validaciones = self.get_campos_validaciones rescue nil
+    contribuyente = obtiene_contribuyente(fondo_produccion_limpia.institucion_entregables_id)
+
+    pdf.move_down 10
+
+    proyecto_fpl = "Proyecto: #{fondo_produccion_limpia.codigo_proyecto}"
+    proyecto_apl = "APL: #{manifestacion_de_interes.flujo.nombre_instrumento}"
+    beneficiario = "Beneficiario: #{contribuyente&.razon_social}"
+    rut_beneficiario = "Rut: #{contribuyente&.rut}-#{contribuyente&.dv}"
+
+    self.pdf_titulo_formato(pdf, TipoInstrumento::STR_FONDO_DE_PRODUCCION_LIMPIA)
+    self.pdf_sub_titulo_formato(pdf, nombre_tipo_instrumento)
+    self.pdf_sub_titulo_formato(pdf, proyecto_fpl)
+    self.pdf_sub_titulo_formato(pdf, proyecto_apl)
+    self.pdf_sub_titulo_formato(pdf, beneficiario)
+    self.pdf_sub_titulo_formato(pdf, rut_beneficiario)
+    self.pdf_separador(pdf, 10)
+
+    if comentarios.present?
+      self.pdf_titulo_formato(pdf, I18n.t(:registro_de_creación_y_modificaciones))
+      self.pdf_tabla_observaciones(pdf, comentarios)
+      self.pdf_separador(pdf, 10)
+    end
+
+    self.pdf_titulo_formato(pdf, I18n.t(:propuesta_tecnica))
+    self.pdf_sub_titulo_formato(pdf, "Objetivos del proyecto")
+    self.pdf_separador(pdf, 10)
+    self.pdf_sub_titulo_formato(pdf, "Objetivo general")
+
+    if [
+      TipoInstrumento::FPL_LINEA_1_1,
+      TipoInstrumento::FPL_LINEA_5_1,
+      TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_DIAGNOSTICO
+    ].include?(tipo_instrumento)
+
+      pdf_texto_con_link(
+        pdf,
+        "Realizar el Diagnóstico General de un grupo de empresas o un sector empresarial, que permitirá definir acciones y metas específicas que contribuyan a su desarrollo sustentable.\n\n" \
+        "Dicho diagnóstico contendrá:\n " \
+        "- Motivación, oportunidad y fundamento del APL propuesto.\n " \
+        "- Objetivos del APL propuesto.\n " \
+        "- Caracterización económica, ambiental y social del sector económico y/o territorio en que operan las empresas.\n " \
+        "- Identificación de los problemas y/o oportunidades a ser abordados.\n " \
+        "- Identificación de potenciales suscriptores y grupos de interés.\n " \
+        "- Metodologías utilizadas en la elaboración del Diagnóstico General.\n " \
+        "- Propuesta de contenidos para el APL.\n\n " \
+        "Para la elaboración se utilizará la Guía para la Elaboración de un Diagnóstico ",
+        link: "https://drive.google.com/file/d/1D1-2IcCBBT_4EuCIE-38jmkYrrroIhPC/view",
+        link_text: "Descargar Guía Nº1"
+      )
+
+    elsif [
+      TipoInstrumento::FPL_LINEA_1_2_1,
+      TipoInstrumento::FPL_LINEA_1_2_2,
+      TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO,
+      TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO_2
+    ].include?(tipo_instrumento)
+
+      pdf_contenido_formato(
+        pdf,
+        "Apoyar a sectores productivos del país a la formación de Cultura de Producción Limpia a través del desarrollo de estrategias, programas o proyectos de comunicación hacia empresas, trabajadores y comunidad."
+      )
+
+    elsif [
+      TipoInstrumento::FPL_LINEA_1_3,
+      TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_EVALUACION
+    ].include?(tipo_instrumento)
+
+      pdf_texto_con_link(
+        pdf,
+        "Etapa de evaluación final de cumplimiento es aquella en la cual se verifica el estado de cumplimiento de la totalidad de las acciones establecidas en el APL. " \
+        "La etapa se debe realizar conforme con la",
+        link: "https://ascc.cl/pagina/guias_apl",
+        link_text: "Guía técnica"
+      )
+    end
+
+    self.pdf_separador(pdf, 10)
+    self.pdf_sub_titulo_formato(pdf, "Objetivos especificos")
+    self.pdf_tabla_objetivos(pdf, objetivo_especificos)
+    self.pdf_separador(pdf, 10)
+
+    if [TipoInstrumento::FPL_LINEA_1_1, TipoInstrumento::FPL_LINEA_5_1, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_DIAGNOSTICO].include?(tipo_instrumento)
+      self.pdf_sub_titulo_formato(pdf, "Empresas que serán consideradas para la realizacion del diagnóstico sectorial")
+      self.pdf_tabla_cantidad_empresas(pdf, self.cantidad_micro_empresa, self.cantidad_pequeña_empresa, self.cantidad_mediana_empresa, self.cantidad_grande_empresa)
+      self.pdf_separador(pdf, 10)
+      self.pdf_sub_titulo_formato(pdf, "Territorios involucrados en el acuerdo")
+      self.pdf_tabla_empresas_A_G(pdf, self.empresas_asociadas_ag, self.empresas_no_asociadas_ag)
+      self.pdf_separador(pdf, 10)
+    elsif [TipoInstrumento::FPL_LINEA_1_2_1, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO].include?(tipo_instrumento)
+      self.pdf_sub_titulo_formato(pdf, "Empresas que serán consideradas para la realizacion del diagnóstico sectorial")
+      self.pdf_tabla_cantidad_empresas_elementos(pdf, self.cantidad_micro_empresa, self.cantidad_pequeña_empresa, self.cantidad_mediana_empresa, self.cantidad_grande_empresa, self.elementos_micro_empresa, self.elementos_pequena_empresa, self.elementos_mediana_empresa, self.elementos_grande_empresa)
+      self.pdf_separador(pdf, 10)
+    elsif [TipoInstrumento::FPL_LINEA_1_2_2, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO_2, TipoInstrumento::FPL_LINEA_1_3, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_EVALUACION].include?(tipo_instrumento)
+      self.pdf_sub_titulo_formato(pdf, "Empresas Adheridas")
+      self.pdf_tabla_empresas_adheridas(pdf, adheridas)
+      self.pdf_sub_titulo_formato(pdf, "Resumen de Empresas Adheridas")
+      self.pdf_tabla_cantidad_empresas_elementos(pdf, self.cantidad_micro_empresa, self.cantidad_pequeña_empresa, self.cantidad_mediana_empresa, self.cantidad_grande_empresa, self.elementos_micro_empresa, self.elementos_pequena_empresa, self.elementos_mediana_empresa, self.elementos_grande_empresa)
+      self.pdf_separador(pdf, 10)
+    end
+
+    self.pdf_sub_titulo_formato(pdf, "Duración del proyecto")
+
+    duracion_formateado = if self.duracion.blank?
+      'No se ingresa respuesta'
+    elsif self.duracion.is_a?(Numeric)
+      "#{self.duracion} meses"
+    else
+      self.duracion.to_s
+    end
+
+    self.pdf_contenido_formato(pdf, duracion_formateado)
+    self.pdf_separador(pdf, 10)
+
+    self.pdf_titulo_formato(pdf, I18n.t(:equipo_tabajo))
+    self.pdf_sub_titulo_formato(pdf, "Equipo de Institución Receptora del Cofinanciamiento")
+    self.pdf_tabla_equipo_trabajo(pdf, postulantes)
+    self.pdf_separador(pdf, 10)
+    self.pdf_sub_titulo_formato(pdf, "Equipo de Institución Ejecutora")
+    if empresa.present? && empresa.respond_to?(:count) && empresa.count != 0
+      self.pdf_tabla_empresa(pdf, empresa)
+    end
+    self.pdf_separador(pdf, 10)
+    self.pdf_tabla_equipo_trabajo(pdf, consultores)
+    self.pdf_separador(pdf, 10)
+
+    if [TipoInstrumento::FPL_LINEA_1_3, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_EVALUACION].include?(tipo_instrumento)
+      self.pdf_sub_titulo_formato(pdf, "Auditor")
+      self.pdf_tabla_auditor(pdf, auditor)
+      self.pdf_separador(pdf, 10)
+    end
+
+    self.pdf_sub_titulo_formato(pdf, "Indicar fortalezas del o los consultores")
+    self.pdf_contenido_formato(pdf, self.fortalezas_consultores)
+    self.pdf_separador(pdf, 10)
+
+    self.pdf_titulo_formato(pdf, I18n.t(:plan_actividades))
+    self.pdf_tabla_plan_actividades(pdf, planes)
+    self.pdf_separador(pdf, 10)
+
+    self.pdf_titulo_formato(pdf, I18n.t(:costos))
+    self.pdf_sub_titulo_formato(pdf, "Resumen")
+    self.pdf_tabla_costos(pdf, costos) unless costos.nil?
+    self.pdf_separador(pdf, 10)
+
+    self.pdf_sub_titulo_formato(pdf, "Validación")
+    if [TipoInstrumento::FPL_LINEA_1_1, TipoInstrumento::FPL_LINEA_5_1, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_DIAGNOSTICO].include?(tipo_instrumento)
+      self.pdf_tabla_validacion(pdf, costos) unless costos.nil?
+    else
+      self.pdf_tabla_validacion_tipos(pdf, costos, costos_seguimiento, confinanciamiento_empresa) unless costos.nil?
+    end
+    self.pdf_separador(pdf, 10)
+
+    self.pdf_sub_titulo_formato(pdf, "Detalle Costos Por Actividad")
+    self.pdf_tabla_detalle_costos_x_actividad(pdf, fondo_produccion_limpia.flujo_id)
+    self.pdf_separador(pdf, 10)
+
+    # =========================================================================
+    # GENERACIÓN DE BINARIO Y ALMACENAMIENTO POR TAREA + TAREA_PENDIENTE_ID
+    # =========================================================================
+    pdf_binario   = pdf.render
+    pdf_file_name = nombre_archivo_formulario(codigo_tarea, tarea_pendiente_id)
+    blob_key      = "accion/public/uploads/fondo_produccion_limpia/formulario_fpl/#{pdf_file_name}"
+
+    Thread.new do
+      begin
+        sleep(2)
+        AzureBlobStorage.upload(blob_key, pdf_binario, content_type: "application/pdf")
+        Rails.logger.info "✅ PDF (#{codigo_tarea || 'FPL'} - TP #{tarea_pendiente_id}) subido a Azure: #{blob_key}"
+      rescue StandardError => e
+        Rails.logger.error "❌ Error subiendo PDF a Azure: #{e.message}"
+      end
+    end
+
+    if Rails.env.development?
+      require 'fileutils'
+      ruta_dir = Rails.root.join('public', 'uploads', 'fondo_produccion_limpia', 'formulario_fpl')
+      FileUtils.mkdir_p(ruta_dir) unless File.directory?(ruta_dir)
+      File.binwrite(ruta_dir.join(pdf_file_name), pdf_binario)
+    end
+
+    pdf_binario
+  end
+
+  def existe_formulario_modificacion_pdf?(codigo_tarea, tarea_pendiente_id)
+    return false if codigo_tarea.blank? || tarea_pendiente_id.blank?
+
+    nombre_archivo = nombre_archivo_formulario(codigo_tarea, tarea_pendiente_id)
+
+    # 1. Verificación en disco local (Development / Server local)
+    rutas_locales = [
+      Rails.root.join("public", "uploads", "fondo_produccion_limpia", "formulario_fpl", nombre_archivo),
+      Rails.root.join("accion", "public", "uploads", "fondo_produccion_limpia", "formulario_fpl", nombre_archivo),
+      Rails.root.join("public", "accion", "public", "uploads", "fondo_produccion_limpia", "formulario_fpl", nombre_archivo)
+    ]
+    return true if rutas_locales.any? { |ruta| File.exist?(ruta) }
+
+    # 2. Verificación remota en Azure (Production)
+    blob_key = "accion/public/uploads/fondo_produccion_limpia/formulario_fpl/#{nombre_archivo}"
+
+    if defined?(AzureBlobStorage) && AzureBlobStorage.respond_to?(:exists?)
+      return AzureBlobStorage.exists?(blob_key)
+    end
+
+    uploader_class = Class.new(CarrierWave::Uploader::Base) do
+      def store_dir
+        "accion/public/uploads/fondo_produccion_limpia/formulario_fpl"
+      end
+    end
+
+    uploader = uploader_class.new
+    uploader.retrieve_from_store!(nombre_archivo)
+    url_firmada = uploader.url.to_s
+
+    if url_firmada.start_with?("http://", "https://")
+      require 'net/http'
+      uri = URI.parse(url_firmada)
+      Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
+        http.open_timeout = 3
+        http.read_timeout = 5
+        res = http.request(Net::HTTP::Head.new(uri.request_uri))
+        return res.code.to_i == 200
+      end
+    end
+
+    false
+  rescue StandardError => e
+    Rails.logger.warn "=== Error verificando existencia de PDF (#{nombre_archivo}): #{e.message} ==="
+    false
   end
 
 end
