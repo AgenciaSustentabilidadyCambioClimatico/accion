@@ -426,6 +426,19 @@ class FondoProduccionLimpiasController < ApplicationController
         
         #SE ENVIAR EL MAIL AL RESPONSABLE
         mdi = @manifestacion_de_interes
+
+        custom_params_comentarios = {
+          cuestionario_flujos: {
+            flujo_id: @flujo.id,
+            user_id: @tarea_pendiente.user_id,
+            tarea_id: tarea_fondo.id,
+            comentario: "Creación"
+          }
+        }
+
+        comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+        comentario.save
+
         @tarea_pendiente.pasar_a_siguiente_tarea 'A'
 
         #SE CAMBIA EL ESTADO DEL FPL-00 A 2
@@ -6230,7 +6243,10 @@ class FondoProduccionLimpiasController < ApplicationController
       manifestacion_de_interes = ManifestacionDeInteres.find(flujo_apl.manifestacion_de_interes_id)
       nombre_tipo_instrumento = obtiene_nombre_tipo_instrumento(@flujo.tipo_instrumento_id)
 
-      comentarios = ComentarioFlujo.includes(:user).where(flujo_id: @flujo.id)
+      comentarios = ComentarioFlujo
+              .joins(:tarea)
+              .includes(:user, :tarea)
+              .where(flujo_id: @flujo.id, tareas: { codigo: %w[FPL-01 FPL-07 FPL-08 FPL-09] })
 
       objetivo_especificos = ObjetivosEspecifico.where(flujo_id: @flujo.id).all
       postulantes = EquipoTrabajo.where(flujo_id: @flujo.id, tipo_equipo: 3)
