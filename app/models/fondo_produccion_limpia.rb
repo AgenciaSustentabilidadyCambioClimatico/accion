@@ -3342,6 +3342,7 @@ class FondoProduccionLimpia < ApplicationRecord
     "FPL-01" => "fpl_01",
     "FPL-07" => "fpl_07",
     "FPL-08" => "fpl_08",
+    "FPL-09" => "fpl_09",
     "FPL-10" => "fpl_10"
   }.freeze
 
