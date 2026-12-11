@@ -48,7 +48,20 @@
                 %th=t(:tarea_documentos_asociados)
                 %th=t(:estado)
             %tbody
+              - nombres_boton_fpl = { 'FPL-01' => 'Postulación', 'FPL-07' => 'Actualización financiera', 'FPL-08' => 'Actualización técnica', 'FPL-09' => 'Actualización legal', 'FPL-10' => 'Formulario postulación' }
+              - tareas_con_revision_fpl = %w[FPL-07 FPL-08 FPL-09]
+              - contador_revision_fpl = Hash.new(0)
+              - fpl_actual = @instrumento&.fondo_produccion_limpia_id ? FondoProduccionLimpia.find_by(id: @instrumento.fondo_produccion_limpia_id) : nil
               - @instancias.sort_by { |ins| ins[:id] }.each do |ins|
+                - codigo_tarea = ins[:tarea][:codigo]
+                - numero_revision = tareas_con_revision_fpl.include?(codigo_tarea) ? (contador_revision_fpl[codigo_tarea] += 1) : nil
+                - texto_boton_mod = if numero_revision.present?
+                  - "#{nombres_boton_fpl[codigo_tarea]} Revisión #{numero_revision}"
+                - else
+                  - nombres_boton_fpl[codigo_tarea]
+                - fpl_fila = fpl_actual || (Flujo.find_by(id: ins[:id_instrumento])&.yield_self { |fl| FondoProduccionLimpia.find_by(id: fl.fondo_produccion_limpia_id) })
+                - es_tarea_mod_fpl = nombres_boton_fpl.key?(codigo_tarea) && ins[:estado] == "Ejecutada"
+                - existe_pdf_modificacion = es_tarea_mod_fpl && fpl_fila.present? && fpl_fila.existe_formulario_modificacion_pdf?(codigo_tarea, ins[:pendiente]&.id)
                 %tr.accion
                   %td=ins[:id_instrumento]
                   %td=ins[:pendiente].present? ? (nombre_tarea_con_rendicion(ins[:pendiente]) rescue ins[:nombre_tarea]) : ins[:nombre_tarea]
@@ -57,23 +70,24 @@
                   %td=ins[:activacion]
                   %td=ins[:ejecucion]
                   %td
-                    -if current_user.is_ascc?
+                    - if current_user.is_ascc?
                       -# Botón de descarga de PDF Fondo Producción Limpia
-                      - if %w[FPL-01].include?(ins[:tarea][:codigo])
-                        = link_to descargar_formulario_fpl_fondo_produccion_limpia_path(ins[:id_instrumento]), class: "btn-tabla-instrumentos" do
+                      
+                      - if existe_pdf_modificacion
+                        = link_to descargar_formulario_modificacion_fpl_fondo_produccion_limpia_path(ins[:id_instrumento], codigo_tarea: codigo_tarea, tarea_pendiente_id: ins[:pendiente]&.id), class: "btn-tabla-instrumentos" do
                           = fa_icon 'file-pdf-o'
-                          = "Última versión postulación"
-                      - if ins[:tarea][:codigo] == 'FPL-05'
+                          = texto_boton_mod
+                      - if codigo_tarea == 'FPL-05'
                         - ins[:tarea_fpl_05].each do |revision|
                           = link_to descargar_admisibilidad_juridica_pdf_fondo_produccion_limpia_path(ins[:id_instrumento], revision: revision), class: "btn-tabla-instrumentos" do
                             = fa_icon 'file-pdf-o'
                             = "Revisión Legal #{revision}"
-                      - if ins[:tarea][:codigo] == 'FPL-06'
+                      - if codigo_tarea == 'FPL-06'
                         - ins[:tarea_fpl_06].each do |revision|
                           = link_to descargar_pdf_fondo_produccion_limpia_path(ins[:id_instrumento], revision: revision), class: "btn-tabla-instrumentos" do
                             = fa_icon 'file-pdf-o'
                             = "Revisión #{revision}"
-                      - if ins[:tarea][:codigo] == 'FPL-11'
+                      - if codigo_tarea == 'FPL-11'
                         - if ins[:tarea_fpl_11] == true
                           - if ins[:documentos_fpl][:archivo_resolucion].present?
                             = link_to descargar_resolucion_pdf_fondo_produccion_limpia_path(ins[:id_instrumento]), class: "btn-tabla-instrumentos" do
@@ -83,51 +97,49 @@
                             = link_to descargar_contrato_pdf_fondo_produccion_limpia_path(ins[:id_instrumento]), class: "btn-tabla-instrumentos" do
                               = fa_icon 'file-pdf-o'
                               = "Contrato"
+
                       -# Se recorre arreglo con los documentos asociados a cada APL.
-                      - ins[:documentos_asociados].each do |documento| 
+                      - ins[:documentos_asociados].each do |documento|
                         - es_flujo_48 = (ins[:id_instrumento] || @instrumento&.id).to_i == 48
                         - es_apl_028 = ins[:nombre_tarea] == 'APL-028- Aprobar Adhesión, Admisión y Certificación'
 
                         - if es_flujo_48 && es_apl_028
                         - elsif documento[:url].blank?
-                          - next if %w[FPL-01].include?(ins[:tarea][:codigo]) && documento[:nombre] == "Sin documentos asociados"
-                          =documento[:nombre]
+                          - next if %w[FPL-01].include?(codigo_tarea) && documento[:nombre] == "Sin documentos asociados"
+                          - next if existe_pdf_modificacion && documento[:nombre] == "Sin documentos asociados"
+                          = documento[:nombre]
                         - else
                           - if documento[:url] == "modal"
-                            =render 'modal_descargas_especiales', manifestacion_de_interes: ins[:manifestacion_de_interes], tarea: ins[:tarea], lista: documento[:lista]
-                            =link_to '#', "data-target" => "#modal_descargas_especiales-"+ins[:tarea].id.to_s, "data-toggle" => "modal", class: "btn-tabla-instrumentos" do
-                              =fa_icon 'download'
-                              =documento[:nombre]
+                            = render 'modal_descargas_especiales', manifestacion_de_interes: ins[:manifestacion_de_interes], tarea: ins[:tarea], lista: documento[:lista]
+                            = link_to '#', "data-target" => "#modal_descargas_especiales-"+ins[:tarea].id.to_s, "data-toggle" => "modal", class: "btn-tabla-instrumentos" do
+                              = fa_icon 'download'
+                              = documento[:nombre]
                           - else
-                            -enlace = documento[:metodo] ? public_send(documento[:url], *documento[:parametros]) : documento[:url]
-                            =link_to enlace, class: "btn-tabla-instrumentos" do
-                              =fa_icon 'download'
-                              =documento[:nombre]
+                            - enlace = documento[:metodo] ? public_send(documento[:url], *documento[:parametros]) : documento[:url]
+                            = link_to enlace, class: "btn-tabla-instrumentos" do
+                              = fa_icon 'download'
+                              = documento[:nombre]
 
                         -# Se dibuja el botón Consolidado Adhesiones independientemente de si el documento anterior fue restringido o no
                         - if es_apl_028
-                          -data_url = url_segun_tarea(ins[:pendiente], ins[:tarea], @instrumento)
+                          - data_url = url_segun_tarea(ins[:pendiente], ins[:tarea], @instrumento)
                           - f = data_url[:url] + '?action=revisar&controller=adhesion&format=xlsx'
-                          =link_to f, {target: '_blank', class: 'mt-1 btn-tabla-instrumentos'} do
-                            =fa_icon 'download'
-                            ='Consolidado Adhesiones'
+                          = link_to f, {target: '_blank', class: 'mt-1 btn-tabla-instrumentos'} do
+                            = fa_icon 'download'
+                            = 'Consolidado Adhesiones'
 
+                        - if ins[:nombre_tarea] == 'APL-005-Revisar Pertinencia y Factibilidad Manifestación de Interés'
+                          - vacio = ins[:manifestacion_de_interes].archivo_pertinencia_factibilidad.blank? || ins[:manifestacion_de_interes].archivo_pertinencia_factibilidad.nil?
+                          = vacio ? "Sin documentos aún" : __descargar_archivo(ins[:manifestacion_de_interes].archivo_pertinencia_factibilidad, ins[:manifestacion_de_interes], true, true, nil, "Ficha de Manifestacion", false, true)
 
-                          -# Método para añadir archivo solo aceptaba uno, el cual se setea en flujo.rb, para el caso de esta tarea era
-                          -# el manifiesto de interes, por lo que se debe añadir la descarga de la ficha de interes de esta manera
-                          -# Se modificó método descargar_archivo, añadiendo parámetro que indica si la descarga viene desde historial instrumentos
-                          -# De manera que para descarga de un archivo singular se puede utilizar como se usa más abajo __descargar_archivo(objeto.archivo, objeto, true, true, nil, 'nombre del boton', false, true)
-                          - if ins[:nombre_tarea] == 'APL-005-Revisar Pertinencia y Factibilidad Manifestación de Interés'
-                            - vacio = ins[:manifestacion_de_interes].archivo_pertinencia_factibilidad.blank? || ins[:manifestacion_de_interes].archivo_pertinencia_factibilidad.nil?
-                            = vacio ?  "Sin documentos aún" : __descargar_archivo(ins[:manifestacion_de_interes].archivo_pertinencia_factibilidad,ins[:manifestacion_de_interes], true,true,nil, "Ficha de Manifestacion",false,true) 
-                    -elsif @personas.present? && @personas.map(&:user_id).include?(current_user.id)
-                      - if %w[FPL-01].include?(ins[:tarea][:codigo])
-                        = link_to descargar_formulario_fpl_fondo_produccion_limpia_path(ins[:id_instrumento]), class: "btn-tabla-instrumentos" do
+                    - elsif @personas.present? && @personas.map(&:user_id).include?(current_user.id)
+                      - if existe_pdf_modificacion
+                        = link_to descargar_formulario_modificacion_fpl_fondo_produccion_limpia_path(ins[:id_instrumento], codigo_tarea: codigo_tarea, tarea_pendiente_id: ins[:pendiente]&.id), class: "btn-tabla-instrumentos" do
                           = fa_icon 'file-pdf-o'
-                          = "Última versión postulación"
-                      -else
+                          = texto_boton_mod
+                      - else
                         Sin documentos autorizados adicionales
-                    -else
+                    - else
                       Sin documentos asociados
                   %td
                     - if ins[:puedo_ver_tarea]
