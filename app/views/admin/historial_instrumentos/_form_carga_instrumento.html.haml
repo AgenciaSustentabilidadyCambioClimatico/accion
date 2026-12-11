@@ -48,7 +48,7 @@
                 %th=t(:tarea_documentos_asociados)
                 %th=t(:estado)
             %tbody
-              - nombres_boton_fpl = { 'FPL-01' => 'Postulación', 'FPL-07' => 'Actualización financieras', 'FPL-08' => 'Actualización técnicas', 'FPL-09' => 'Actualización legal', 'FPL-10' => 'Formulario postulación' }
+              - nombres_boton_fpl = { 'FPL-01' => 'Postulación', 'FPL-07' => 'Actualización financiera', 'FPL-08' => 'Actualización técnica', 'FPL-09' => 'Actualización legal', 'FPL-10' => 'Formulario postulación' }
               - tareas_con_revision_fpl = %w[FPL-07 FPL-08 FPL-09]
               - contador_revision_fpl = Hash.new(0)
               - fpl_actual = @instrumento&.fondo_produccion_limpia_id ? FondoProduccionLimpia.find_by(id: @instrumento.fondo_produccion_limpia_id) : nil
