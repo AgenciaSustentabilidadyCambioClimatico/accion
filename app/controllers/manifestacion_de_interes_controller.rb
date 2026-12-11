@@ -1500,38 +1500,42 @@ class ManifestacionDeInteresController < ApplicationController
               es_fondo = ActiveModel::Type::Boolean.new.cast(manifestacion_pertinencia_params[:fondo_produccion_limpia])
 
               if es_fondo
-                tarea_fondo = Tarea.find_by_codigo(Tarea::COD_APL_001)
-                postulante = TareaPendiente.find_by(tarea_id: tarea_fondo.id, flujo_id: @tarea_pendiente.flujo_id)
-
-                flujo = Flujo.new({
-                  contribuyente_id: @manifestacion_de_interes.contribuyente_id, 
-                  tipo_instrumento_id: manifestacion_pertinencia_params[:tipo_linea_seleccionada]
-                })
-
-                if flujo.save
-                  persona_by_user = Persona.where(user_id: postulante.user_id).first
-
-                  postulante = MapaDeActor.where(flujo_id: flujo.id, rol_id: Rol::PROPONENTE).count
-                  if postulante == 0
-                    MapaDeActor.find_or_create_by({
-                      flujo_id: flujo.id,
-                      rol_id: Rol::PROPONENTE, 
-                      persona_id: persona_by_user.id 
-                    })
-                  end
-                  codigo_proyecto = "Proyecto DyAPL"
-
-                  fpl = FondoProduccionLimpia.find_or_initialize_by(flujo_apl_id: @tarea_pendiente.flujo_id)
-                  fpl.flujo_id = flujo.id
-                  fpl.codigo_proyecto = codigo_proyecto
-                  fpl.save!
-
-                  flujo.update(fondo_produccion_limpia_id: fpl.id)
-
-                  # Avanzar flujo FPL si corresponde
-                  @tarea_pendiente.pasar_a_siguiente_tarea 'D'
+                if FondoProduccionLimpia.exists?(flujo_apl_id: @tarea_pendiente.flujo_id)
+                  Rails.logger.info "Ya existe un FondoProduccionLimpia asociado al flujo APL #{@tarea_pendiente.flujo_id}. Se omite la creación de un nuevo flujo FPL."
                 else
-                  Rails.logger.error "Error al crear flujo FPL: #{flujo.errors.full_messages.to_sentence}"
+                  tarea_fondo = Tarea.find_by_codigo(Tarea::COD_APL_001)
+                  postulante = TareaPendiente.find_by(tarea_id: tarea_fondo.id, flujo_id: @tarea_pendiente.flujo_id)
+
+                  flujo = Flujo.new({
+                    contribuyente_id: @manifestacion_de_interes.contribuyente_id,
+                    tipo_instrumento_id: manifestacion_pertinencia_params[:tipo_linea_seleccionada]
+                  })
+
+                  if flujo.save
+                    persona_by_user = Persona.where(user_id: postulante.user_id).first
+
+                    postulante = MapaDeActor.where(flujo_id: flujo.id, rol_id: Rol::PROPONENTE).count
+                    if postulante == 0
+                      MapaDeActor.find_or_create_by({
+                        flujo_id: flujo.id,
+                        rol_id: Rol::PROPONENTE,
+                        persona_id: persona_by_user.id
+                      })
+                    end
+                    codigo_proyecto = "Proyecto DyAPL"
+
+                    fpl = FondoProduccionLimpia.find_or_initialize_by(flujo_apl_id: @tarea_pendiente.flujo_id)
+                    fpl.flujo_id = flujo.id
+                    fpl.codigo_proyecto = codigo_proyecto
+                    fpl.save!
+
+                    flujo.update(fondo_produccion_limpia_id: fpl.id)
+
+                    # Avanzar flujo FPL si corresponde
+                    @tarea_pendiente.pasar_a_siguiente_tarea 'D'
+                  else
+                    Rails.logger.error "Error al crear flujo FPL: #{flujo.errors.full_messages.to_sentence}"
+                  end
                 end
               end
 
