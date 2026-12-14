@@ -28,18 +28,18 @@
 
 -# BUSCA TAREAS PENDIENTES ESPECÍFICAS DE FPL-13 Y EXTRAE SUS MESES A RENDIR
 - id_fpl_13 = Tarea.find_by_codigo(Tarea::COD_FPL_13)&.id rescue nil
-- tps_13_flujo = TareaPendiente.where(flujo_id: @tarea_pendiente&.flujo_id, tarea_id: id_fpl_13).to_a
+- tps_13_flujo = TareaPendiente.where(flujo_id: @tarea_pendiente&.flujo_id, tarea_id: id_fpl_13, estado_tarea_pendiente_id: 2).to_a
 - extraer_mes_tp = lambda { |tp| d = tp&.data; next nil if d.blank?; d = (YAML.safe_load(d, permitted_classes: [Symbol, Date, Time, ActiveSupport::HashWithIndifferentAccess]) rescue d) if d.is_a?(String); h = d.respond_to?(:with_indifferent_access) ? d.with_indifferent_access : d; (h[:mes_a_rendir] || h.dig(:params, :mes_a_rendir) || d.to_s.match(/mes_a_rendir["']?\s*[:=>]+\s*["']?(\d+)/i)&.captures&.first).to_i }
 - meses_con_tp_13 = tps_13_flujo.map { |tp| extraer_mes_tp.call(tp) }.compact.reject(&:zero?).uniq
 
 -# BUSCA TAREAS PENDIENTES ESPECÍFICAS DE FPL-14 Y EXTRAE SUS MESES A RENDIR
 - id_fpl_14 = Tarea.find_by_codigo(Tarea::COD_FPL_14)&.id rescue nil
-- tps_14_flujo = TareaPendiente.where(flujo_id: @tarea_pendiente&.flujo_id, tarea_id: id_fpl_14).to_a
+- tps_14_flujo = TareaPendiente.where(flujo_id: @tarea_pendiente&.flujo_id, tarea_id: id_fpl_14, estado_tarea_pendiente_id: 2).to_a
 - meses_con_tp_14 = tps_14_flujo.map { |tp| extraer_mes_tp.call(tp) }.compact.reject(&:zero?).uniq
 
 -# BUSCA TAREAS PENDIENTES ESPECÍFICAS DE FPL-15 Y EXTRAE SUS MESES A RENDIR
 - id_fpl_15 = Tarea.find_by_codigo(Tarea::COD_FPL_15)&.id rescue nil
-- tps_15_flujo = TareaPendiente.where(flujo_id: @tarea_pendiente&.flujo_id, tarea_id: id_fpl_15).to_a
+- tps_15_flujo = TareaPendiente.where(flujo_id: @tarea_pendiente&.flujo_id, tarea_id: id_fpl_15, estado_tarea_pendiente_id: 2).to_a
 - meses_con_tp_15 = tps_15_flujo.map { |tp| extraer_mes_tp.call(tp) }.compact.reject(&:zero?).uniq
 
 - max_avances = Hash.new(0)
