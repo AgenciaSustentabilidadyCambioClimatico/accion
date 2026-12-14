@@ -112,7 +112,22 @@
     .modal.fade{id: :"site-comments", tabindex: "-1", role: :dialog, "aria-labelledby": :siteCommentsLabel, "aria-hidden": true}
       .modal-dialog.modal-dialog-centered.modal-lg.animated{role: :document}
         .modal-content#modal-comentario-remote-form
-          = render 'comentarios/form_modal'
+    :javascript
+      $(document).ready(function() {
+        var $siteComments = $('#site-comments');
+
+        function cargarFormularioComentarios() {
+          $.get("#{reset_comentarios_path}");
+        }
+
+        $siteComments.on('show.bs.modal', function () {
+          cargarFormularioComentarios();
+        });
+
+        $siteComments.on('hidden.bs.modal', function () {
+          cargarFormularioComentarios();
+        });
+      });
     :javascript
       $(document).ready(function() { $('#site-comments').on('hidden.bs.modal', function (e) { $.get("#{reset_comentarios_path}") }) });
     .loading-data
