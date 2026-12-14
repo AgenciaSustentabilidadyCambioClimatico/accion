@@ -1131,7 +1131,7 @@ class ManifestacionDeInteres < ApplicationRecord
     pdf.bounding_box [pdf.bounds.left, pdf.bounds.top - 100], :width => pdf.bounds.width do
 
       if comentarios.present?
-        self.pdf_titulo_formato(pdf, I18n.t(:observaciones), "Observaciones y comentarios anteriores")
+        self.pdf_titulo_formato(pdf, I18n.t(:registro_de_creación_y_modificaciones))
         self.pdf_tabla_observaciones(pdf, comentarios)
         self.pdf_separador(pdf, 10)
       end
