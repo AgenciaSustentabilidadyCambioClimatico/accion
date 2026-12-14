@@ -8,7 +8,7 @@ var mensajeCosto = document.getElementById('mensaje-costo');
 <% end %>
 
 <% if @total_gastos_tipo_1.present? %>
-  document.getElementById('total_gastos_tipo_1_<%= @total_gastos_tipo_1.actividad_id %>').innerText = '<%= number_to_currency @total_gastos_tipo_1.total_gastos_tipo_1 %>';
+  document.getElementById('total_gastos_tipo_1_<%= plan_id %>').innerText = '<%= number_to_currency @total_gastos_tipo_1.total_gastos_tipo_1 %>';
 <% else %>
   document.getElementById('total_gastos_tipo_1_<%= plan_id %>').innerText = '$0';
 <% end %>
