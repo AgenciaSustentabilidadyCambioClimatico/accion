@@ -668,6 +668,8 @@ class Flujo < ApplicationRecord
           tareas_validaciones_fpl_11 = true
         end
       end
+      responsable_tarea = [tarea_pend.user&.nombre_completo].compact.reject(&:blank?)
+
       instancias << {
         tipo_instrumento: self.tipo_instrumento.nombre,
         id_instrumento: self.id,
@@ -675,7 +677,7 @@ class Flujo < ApplicationRecord
         tarea: t.tarea,
         manifestacion_de_interes: self.manifestacion_de_interes,
         nombre_tarea: t.tarea.nombre,
-        responsables: t.tarea.responsables_de_la_tarea(self.id),
+        responsables: responsable_tarea,
         documentos_asociados: documentos_asociados,
         instancia: instancia,
         estado: estado,
@@ -823,6 +825,7 @@ class Flujo < ApplicationRecord
           tareas_validaciones_fpl_11 = true
         end
       end
+      responsable_tarea = [tarea_pend.user&.nombre_completo].compact.reject(&:blank?)
 
       instancias << {
         tipo_instrumento: self.tipo_instrumento.nombre,
@@ -831,7 +834,7 @@ class Flujo < ApplicationRecord
         tarea: tarea_pend.tarea,
         manifestacion_de_interes: self.manifestacion_de_interes,
         nombre_tarea: tarea_pend.tarea.nombre,
-        responsables: tarea_pend.tarea.responsables_de_la_tarea(self.id),
+        responsables: responsable_tarea,
         documentos_asociados: documentos_asociados,
         instancia: instancia,
         estado: estado,
