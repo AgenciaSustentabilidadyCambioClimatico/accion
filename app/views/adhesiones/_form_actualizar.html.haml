@@ -66,6 +66,7 @@
           -elsif !@ppp.blank?
             %h5.no-margin=titulo_programa.html_safe
           %h5.no-margin=datos_beneficiario.html_safe
+          %h5.no-margin=responsable_tarea.html_safe
         .card-header
           %h5.no-margin
             %b
@@ -92,6 +93,7 @@
             -elsif !@ppp.blank?
               %h5.no-margin=titulo_programa.html_safe
             %h5.no-margin=datos_beneficiario.html_safe
+            %h5.no-margin=responsable_tarea.html_safe
           -if @tarea_pendiente.data[:externa] && !params[:adhesion_externa_id].blank?
             .card-header
               %h5.no-margin
