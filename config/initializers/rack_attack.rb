@@ -61,6 +61,12 @@ class Rack::Attack
       req.path =~ /\.(env|cfg|exp|php|PHP)(\/|$)/i
   end
 
+  #Bloqueos cualquier query_string que contenga bytes inválidos en UTF-8
+  Rack::Attack.blocklist("block invalid utf-8 query string") do |req|
+    qs = req.query_string.to_s.b
+    !qs.force_encoding("UTF-8").valid_encoding?
+  end
+
   # Throttle: Logins (5 intentos cada 20 segundos)
   throttle("logins/ip", limit: 5, period: 20.seconds) do |req|
     req.ip if req.path == "/users/login" && req.post?
