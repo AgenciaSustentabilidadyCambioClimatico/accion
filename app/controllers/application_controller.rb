@@ -9,6 +9,19 @@ class ApplicationController < ActionController::Base
     head :bad_request
   end
 
+  rescue_from ActionController::InvalidAuthenticityToken do |_exception|
+    unless performed?
+      respond_to do |format|
+        format.html do
+          redirect_to root_path, alert: "Tu sesión expiró o el token de seguridad no es válido. Intenta nuevamente."
+        end
+        format.js   { head :unprocessable_entity }
+        format.json { render json: { error: "Invalid authenticity token" }, status: :unprocessable_entity }
+        format.any  { head :unprocessable_entity }
+      end
+    end
+  end
+
   before_action :configure_permitted_parameters, if: :devise_controller?
   protect_from_forgery with: :exception, prepend: true
   skip_before_action :verify_authenticity_token, if: -> { Rails.env.development? }
