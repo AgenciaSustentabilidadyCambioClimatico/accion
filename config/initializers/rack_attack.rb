@@ -19,6 +19,17 @@ class Rack::Attack
       false
     end
   end
+
+  # Bloquear payloads con %uXXXX malformados antes de que fallen al parsear parámetros
+  Rack::Attack.blocklist("block invalid unicode percent-encoding") do |req|
+    begin
+      raw_query = req.query_string.to_s
+      raw_body  = req.post? ? req.body.read.to_s.tap { req.body.rewind } : ""
+      raw_query.match?(/%u[0-9a-fA-F]{4}/i) || raw_body.match?(/%u[0-9a-fA-F]{4}/i)
+    rescue Rack::QueryParser::InvalidParameterError, ArgumentError
+      true
+    end
+  end
   # =================================================
 
   # Reglas de bloqueo por User-Agent y bots
