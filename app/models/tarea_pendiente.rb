@@ -16,7 +16,9 @@ class TareaPendiente < ApplicationRecord
   attr_accessor :observaciones_propuesta_acuerdo # para pasarlo a manifestacion de interes
 
   def user
-    User.unscoped.find(self.user_id)
+    return nil if user_id.blank?
+
+    User.unscoped.find_by(id: user_id)
   end
 
   def viene_desde_tarea_fpl_015?

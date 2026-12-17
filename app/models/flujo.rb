@@ -668,7 +668,12 @@ class Flujo < ApplicationRecord
           tareas_validaciones_fpl_11 = true
         end
       end
-      responsable_tarea = [tarea_pend.user&.nombre_completo].compact.reject(&:blank?)
+
+      if t.tarea.codigo == Tarea::COD_APL_025 || t.tarea.codigo == Tarea::COD_APL_032
+        responsable_tarea = tarea_pend.tarea.responsables_de_la_tarea(self.id)
+      else
+        responsable_tarea = [tarea_pend.user&.nombre_completo].compact.reject(&:blank?)
+      end
 
       instancias << {
         tipo_instrumento: self.tipo_instrumento.nombre,
@@ -825,7 +830,12 @@ class Flujo < ApplicationRecord
           tareas_validaciones_fpl_11 = true
         end
       end
-      responsable_tarea = [tarea_pend.user&.nombre_completo].compact.reject(&:blank?)
+
+      if tarea_pend.tarea.codigo == Tarea::COD_FPL_16
+        responsable_tarea = tarea_pend.tarea.responsables_de_la_tarea(self.id)
+      else
+        responsable_tarea = [tarea_pend.user&.nombre_completo].compact.reject(&:blank?)
+      end
 
       instancias << {
         tipo_instrumento: self.tipo_instrumento.nombre,
