@@ -67,6 +67,12 @@ class Rack::Attack
     !qs.force_encoding("UTF-8").valid_encoding?
   end
 
+  Rack::Attack.blocklist("block null bytes") do |req|
+    qs = req.query_string.to_s.b
+    body = req.post? ? req.body.read.to_s.b.tap { req.body.rewind } : "".b
+    qs.include?("\x00") || body.include?("\x00") || qs.match?(/%00/i) || body.match?(/%00/i)
+  end
+
   # Throttle: Logins (5 intentos cada 20 segundos)
   throttle("logins/ip", limit: 5, period: 20.seconds) do |req|
     req.ip if req.path == "/users/login" && req.post?
