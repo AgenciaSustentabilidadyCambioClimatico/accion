@@ -5,6 +5,10 @@ class ApplicationController < ActionController::Base
     redirect_to root_url, alert: "No tiene permiso para acceder a esta página"
   end
 
+  rescue_from ActionController::BadRequest, Rack::QueryParser::InvalidParameterError do |_e|
+    head :bad_request
+  end
+
   before_action :configure_permitted_parameters, if: :devise_controller?
   protect_from_forgery with: :exception, prepend: true
   skip_before_action :verify_authenticity_token, if: -> { Rails.env.development? }
