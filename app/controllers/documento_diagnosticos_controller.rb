@@ -84,30 +84,26 @@ class DocumentoDiagnosticosController < ApplicationController
 
 
 	def descarga_estandar_acuerdo_informe
-		estandar = params['estandar_id'].present? ? params['estandar_id'].to_i : nil
-		acuerdo_antiguo = params['acuerdo_id'].present? ? params['acuerdo_id'].to_i : nil
-		informe_impacto = params['informe_id'].present? ? params['informe_id'].to_i : nil
-		if acuerdo_antiguo.present?
+		acuerdo_antiguo = params[:acuerdo_id].present? ? params[:acuerdo_id].to_i : nil
+		estandar        = params[:estandar_id].present? ? params[:estandar_id].to_i : nil
+		informe_impacto = params[:informe_id].present? ? params[:informe_id].to_i : nil
+
+		if acuerdo_antiguo.present? && acuerdo_antiguo > 0
 			mia = ManifestacionDeInteres.find(acuerdo_antiguo)
-			archivos = []
-			mia.documento_diagnosticos.each do |doc|
-				archivos << doc.archivo
-			end
-			zip = helpers.generar_zip archivos
-			send_data(zip, type: 'application/zip',filename: "documentos_diagnostico.zip")
-		end
-		if estandar.present?
-			estandar = EstandarHomologacion.find(estandar)
-			archivos = estandar.referencias
-			zip = helpers.generar_zip archivos
-			send_data(zip, type: 'application/zip',filename: "documentos_estandar.zip")
-		end
-		if informe_impacto.present?
+			archivos = mia.documento_diagnosticos.map(&:archivo)
+			zip = helpers.generar_zip(archivos)
+			send_data(zip, type: 'application/zip', filename: "documentos_diagnostico.zip")
+		elsif estandar.present? && estandar > 0
+			estandar_record = EstandarHomologacion.find(estandar)
+			zip = helpers.generar_zip(estandar_record.referencias)
+			send_data(zip, type: 'application/zip', filename: "documentos_estandar.zip")
+		elsif informe_impacto.present? && informe_impacto > 0
 			informe = InformeImpacto.find(informe_impacto)
-			archivos = []
-			archivos << informe.documento
-			zip = helpers.generar_zip archivos
-			send_data(zip, type: 'application/zip',filename: "documentos_informe_impacto.zip")
+			archivos = [informe.documento]
+			zip = helpers.generar_zip(archivos)
+			send_data(zip, type: 'application/zip', filename: "documentos_informe_impacto.zip")
+		else
+			redirect_back(fallback_location: root_path, alert: "Debe indicar un acuerdo, estándar o informe válido para descargar.")
 		end
 	end
 
