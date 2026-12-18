@@ -554,18 +554,20 @@ class RegistroProveedoresController < ApplicationController
   end
 
   def get_contribuyentes
-    if params[:search]
-      params_contribuyente = params[:search].tr('^0-9', '').chop
-      @contribuyentes = Contribuyente.where(rut: params_contribuyente)
-    end
+    @contribuyentes = if params[:search].present?
+                        params_contribuyente = params[:search].tr('^0-9', '').chop
+                        Contribuyente.where(rut: params_contribuyente)
+                      else
+                        Contribuyente.none
+                      end
 
     respond_to do |format|
-      format.html
       format.json do
         render json: @contribuyentes.as_json(
           only: [:id, :rut, :dv, :razon_social]
         )
       end
+      format.html { head :not_acceptable }
     end
   end
 
