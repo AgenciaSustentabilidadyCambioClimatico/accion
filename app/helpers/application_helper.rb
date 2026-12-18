@@ -1180,19 +1180,30 @@ module ApplicationHelper
     doc.to_html.html_safe
   end
 
-  def img64(path,request)
+  def img64(path, request)
+    return "" if path.blank?
+
     require 'open-uri'
-    base_url = request.base_url
-    if Rails.env.production? || Rails.env.staging?
-      base_url = request.base_url.gsub(":443","").gsub(":80","")
-    end
-    url = "#{base_url}#{path}"
-    file = open(url)
-    if file.blank?
-      return ""
+    require 'base64'
+
+    ruta = path.to_s
+    if ruta.start_with?('http://', 'https://')
+      url = ruta
     else
-      return 'data:image/png;base64,' + Base64.strict_encode64(file.read)
+      base_url = request.base_url
+      if Rails.env.production? || Rails.env.staging?
+        base_url = base_url.gsub(":443", "").gsub(":80", "")
+      end
+      url = "#{base_url}#{ruta}"
     end
+
+    contenido = URI.open(url, open_timeout: 5, read_timeout: 10).read
+    return "" if contenido.blank?
+
+    'data:image/png;base64,' + Base64.strict_encode64(contenido)
+  rescue => e
+    Rails.logger.error "Error en img64 para #{path}: #{e.class} - #{e.message}"
+    ""
   end
 
   def format_rut(rut)
