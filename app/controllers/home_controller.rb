@@ -282,6 +282,11 @@ class HomeController < ApplicationController
     #@todas = @adhesion.adhesiones_todas_propietario()
     #tarea pendiente 025
     @tarea_pendiente = TareaPendiente.where(flujo_id: @flujo.id, tarea_id: Tarea::ID_APL_025).first
+    if @tarea_pendiente.nil?
+      redirect_to adherir_a_un_acuerdo_path, alert: "El acuerdo seleccionado no se encuentra disponible para adhesión."
+      return
+    end
+    
     if current_user.nil?
       @tarea = Tarea.find(Tarea::ID_APL_025_1)
     elsif current_user.personas.count == 0
