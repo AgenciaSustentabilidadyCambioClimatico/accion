@@ -30,6 +30,8 @@ Rails.application.configure do
     :authentication       => email['smtp_settings_authentication'],
     :enable_starttls_auto => ENV.key?('MAILER_SMTP_SETTINGS_ENABLE_STARTTLS_AUTO') ? ENV['MAILER_SMTP_SETTINGS_ENABLE_STARTTLS_AUTO'] == 'true' : email['smtp_settings_enable_starttls_auto'],
     :tls                  => ENV['MAILER_SMTP_SETTINGS_TLS'] == 'true'
+    :open_timeout         => 10,
+    :read_timeout         => 30
   }
 
   config.action_mailer.perform_caching = false

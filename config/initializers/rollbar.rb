@@ -14,6 +14,10 @@ Rollbar.configure do |config|
     'ActionController::BadRequest' => 'ignore',
     'Rack::QueryParser::InvalidParameterError' => 'ignore'
   )
+
+  # Sidekiq reintentará automáticamente ante un hipo momentáneo del servidor SMTP y 
+  # Rollbar solo te alertará si el envío falla 3 veces seguidas
+  config.sidekiq_threshold = 3
   
   # By default, Rollbar will try to call the `current_user` controller method
   # to fetch the logged-in user object, and then call that object's `id`
