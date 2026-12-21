@@ -49,7 +49,8 @@
       method: 'POST',
       body: formData,
       headers: {
-        'X-CSRF-Token': $('meta[name="csrf-token"]').attr('content')
+        'X-CSRF-Token': $('meta[name="csrf-token"]').attr('content'),
+        'X-Requested-With': 'XMLHttpRequest'
       }
     })
     .then(async response => {
