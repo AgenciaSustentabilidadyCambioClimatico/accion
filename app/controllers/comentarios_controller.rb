@@ -25,6 +25,7 @@ class ComentariosController < ApplicationController
   def reset
     respond_to do |format|
       format.js
+      format.any { head :not_acceptable }
     end
   end
 
