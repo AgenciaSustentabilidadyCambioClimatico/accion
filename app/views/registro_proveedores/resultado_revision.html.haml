@@ -238,7 +238,8 @@
       fetch('/subir_documento_registro_proveedores', {
         method: 'POST',
         headers: {
-          'X-CSRF-Token': csrfToken
+          'X-CSRF-Token': csrfToken,
+          'X-Requested-With': 'XMLHttpRequest'
         },
         body: formData
       })

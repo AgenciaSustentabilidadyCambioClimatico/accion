@@ -2591,7 +2591,8 @@
         method: 'POST',
         body: formData,
         headers: {
-          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+          'X-Requested-With': 'XMLHttpRequest'
         }
       })
       .then(response => {
@@ -2630,7 +2631,8 @@
                       "#{form_authenticity_token}";
 
       var headers = {
-        'Accept': 'application/json'
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
       };
       if (csrfToken) {
         headers['X-CSRF-Token'] = csrfToken;

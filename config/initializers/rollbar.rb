@@ -12,7 +12,8 @@ Rollbar.configure do |config|
   # Ignorar errores 400 por parámetros/query strings mal codificados (ej. bots o % sin escapar)
   config.exception_level_filters.merge!(
     'ActionController::BadRequest' => 'ignore',
-    'Rack::QueryParser::InvalidParameterError' => 'ignore'
+    'Rack::QueryParser::InvalidParameterError' => 'ignore',
+    'ActionController::InvalidCrossOriginRequest' => 'ignore'
   )
 
   # Sidekiq reintentará automáticamente ante un hipo momentáneo del servidor SMTP y 
