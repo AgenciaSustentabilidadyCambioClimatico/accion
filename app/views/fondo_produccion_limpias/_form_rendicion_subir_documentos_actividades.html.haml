@@ -17,6 +17,8 @@
 -# OBTENCIÓN DE PLANES Y TRADUCTOR PK DIRECTO (SIN DICCIONARIO CRUZADO)
 -# ==========================================================
 - arr_planes = PlanActividad.where(flujo_id: @tarea_pendiente&.flujo_id).to_a rescue []
+- plan_ids_en_rendicion = RendicionDetalleActividadFpl.where(plan_actividad_id: arr_planes.map(&:id)).distinct.pluck(:plan_actividad_id).to_set
+- objetivos_por_id      = ObjetivosEspecifico.where(flujo_id: @tarea_pendiente&.flujo_id || @rendicion&.flujo_id).index_by(&:id)
 - get_pk_real_from_act = lambda { |act_obj| act_obj.class.name == 'PlanActividad' ? act_obj.id.to_i : (arr_planes.find { |p| p.actividad_id.to_i == act_obj.id.to_i } || arr_planes.find { |p| p.id.to_i == act_obj.id.to_i }).try(:id).to_i }
 
 -# ==========================================================
@@ -33,8 +35,15 @@
 -# LAMBDAS PARA DETECTAR SI UNA ACTIVIDAD TIENE GASTOS CONFIGURADOS
 -# ==========================================================
 - f_id_actual = @tarea_pendiente&.flujo_id || @rendicion&.flujo_id
-- tiene_gastos_fpl_fn = lambda { |act_id| tipos = ['solicitado al fondo', 'solicitado_al_fondo']; (PlanActividad.recursos_internos(f_id_actual, act_id).to_a + PlanActividad.recursos_externos(f_id_actual, act_id).to_a + PlanActividad.gastos_operaciones(f_id_actual, act_id).to_a + PlanActividad.gastos_administraciones(f_id_actual, act_id).to_a).any? { |i| tipos.any? { |t| i.try(:tipo_aporte).to_s.downcase.include?(t) } } rescue false }
-- tiene_gastos_aporte_fn = lambda { |act_id| tipos = ['aporte propio valorado', 'aporte propio liquido', 'aporte_propio_valorado', 'aporte_propio_liquido']; (PlanActividad.recursos_internos(f_id_actual, act_id).to_a + PlanActividad.recursos_externos(f_id_actual, act_id).to_a + PlanActividad.gastos_operaciones(f_id_actual, act_id).to_a + PlanActividad.gastos_administraciones(f_id_actual, act_id).to_a).any? { |i| tipos.any? { |t| i.try(:tipo_aporte).to_s.downcase.include?(t) } } rescue false }
+- aportes_por_actividad = Hash.new { |h, k| h[k] = [] }
+- if f_id_actual.present?
+  - rrhh_aportes = PlanActividad.joins('INNER JOIN recurso_humanos ON recurso_humanos.plan_actividad_id = plan_actividades.id').joins('INNER JOIN equipo_trabajos ON equipo_trabajos.id = recurso_humanos.equipo_trabajo_id').joins('INNER JOIN tipo_aportes ON tipo_aportes.id = recurso_humanos.tipo_aporte_id').where(recurso_humanos: { flujo_id: f_id_actual }, equipo_trabajos: { tipo_equipo: [1, 2, 3, 4] }).distinct.pluck('plan_actividades.actividad_id', 'tipo_aportes.nombre')
+  - gastos_aportes = PlanActividad.joins('INNER JOIN gastos ON gastos.plan_actividad_id = plan_actividades.id').joins('INNER JOIN tipo_aportes ON tipo_aportes.id = gastos.tipo_aporte_id').where(gastos: { flujo_id: f_id_actual, tipo_gasto: [1, 2] }).distinct.pluck('plan_actividades.actividad_id', 'tipo_aportes.nombre')
+  - (rrhh_aportes + gastos_aportes).each { |act_id, nombre| aportes_por_actividad[act_id.to_i] << nombre.to_s.downcase }
+- tipos_fpl = ['solicitado al fondo', 'solicitado_al_fondo']
+- tipos_aporte = ['aporte propio valorado', 'aporte propio liquido', 'aporte_propio_valorado', 'aporte_propio_liquido']
+- tiene_gastos_fpl_fn = lambda { |act_id| aportes_por_actividad[act_id.to_i].any? { |n| tipos_fpl.any? { |t| n.include?(t) } } }
+- tiene_gastos_aporte_fn = lambda { |act_id| aportes_por_actividad[act_id.to_i].any? { |n| tipos_aporte.any? { |t| n.include?(t) } } }
 
 -# ==========================================================
 -# CÁLCULO Y CONTROL DE GASTOS DE ADMINISTRACIÓN TOTAL (LÍMITE 10%)
@@ -915,7 +924,7 @@
                   - es_observada  = act_ids_observadas.include?(pk_real_plan) && !es_en_proceso
                   
                   -# NUEVO FILTRO: Verifica si el pk_real_plan existe en la tabla rendicion_detalle_actividades_fpl
-                  - esta_en_rendicion_fpl = RendicionDetalleActividadFpl.exists?(plan_actividad_id: pk_real_plan)
+                  - esta_en_rendicion_fpl = plan_ids_en_rendicion.include?(pk_real_plan)
                   
                   -# SE AGREGA AL BORRADOR: Solo será borrador si cumple lo anterior Y además existe en la tabla fpl
                   - es_borrador   = act_ids_borrador.include?(pk_real_plan) && !es_en_proceso && !es_observada && esta_en_rendicion_fpl
@@ -1063,7 +1072,7 @@
             - tipo_act_txt = (tipo_act_val.to_s == '0') ? 'Tipo A' : ((tipo_act_val.to_s == '1') ? 'Tipo B' : nil)
 
             - obj_esp_id = plan_act.respond_to?(:attributes) ? (plan_act.attributes['objetivos_especifico_id'] || plan_act.attributes['objetivo_especifico_id']) : nil
-            - obj_esp = ObjetivosEspecifico.find_by(id: obj_esp_id) if obj_esp_id.present?
+            - obj_esp = objetivos_por_id[obj_esp_id.to_i] if obj_esp_id.present?
             - indicador_texto = obj_esp.try(:indicadores).presence || obj_esp.try(:descripcion).presence || "Sin indicador registrado."
 
             - duracion_act = plan_act.try(:duracion).to_s
