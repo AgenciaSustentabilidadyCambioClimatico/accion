@@ -1327,13 +1327,14 @@ class FondoProduccionLimpiasController < ApplicationController
 
     def eliminar_recursos_humanos
       eliminar = RecursoHumano.find_by(id: params[:rr_hh_id])
-      equipo_trabajo_id = eliminar.equipo_trabajo_id
+      return head :not_found if eliminar.nil?
 
+      equipo_trabajo_id = eliminar.equipo_trabajo_id
       tipo_aporte = params[:tipo_aporte]
 
       if tipo_aporte == "2"
         equipo = EquipoTrabajo.find_by(id: equipo_trabajo_id)
-        if equipo.contribuyente_id != nil
+        if equipo&.contribuyente_id.present?
           tipo_aporte = "1"
         end
       end
