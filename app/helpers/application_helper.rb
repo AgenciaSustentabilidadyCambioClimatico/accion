@@ -153,6 +153,18 @@ module ApplicationHelper
       ""
     end
   end
+
+  def responsable_tarea
+    return "" unless @tarea_pendiente.present?
+
+    html = "<b>Tarea ejecutada por: </b> #{@tarea_pendiente.user&.nombre_completo} <br>"
+    if @tarea_pendiente.estado_tarea_pendiente_id == 2 && @tarea_pendiente.updated_at.present?
+      fecha_hora = @tarea_pendiente.updated_at.strftime("%d/%m/%Y %H:%M")
+      html += "<b>Fecha ejecución de tarea: </b> #{fecha_hora} <br>"
+    end
+    html
+  end
+
   #**
 
   def action_label_of_(model,use_model_name=false)

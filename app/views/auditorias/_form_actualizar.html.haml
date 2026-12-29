@@ -44,6 +44,7 @@
           -elsif !@ppp.blank?
             %h5.no-margin=titulo_programa.html_safe
           %h5.no-margin=datos_beneficiario.html_safe
+          %h5.no-margin=responsable_tarea.html_safe
         .card-header
           %h5.no-margin
             %b
@@ -66,7 +67,8 @@
               %h5.no-margin=titulo_acuerdo.html_safe
             -else
               %h5.no-margin=titulo_proyecto.html_safe
-            %h5.no-margin=datos_beneficiario.html_safe    
+            %h5.no-margin=datos_beneficiario.html_safe
+            %h5.no-margin=responsable_tarea.html_safe    
             %h5
             %h5   
             %h5.no-margin=t(:estado_elementos_auditados)
