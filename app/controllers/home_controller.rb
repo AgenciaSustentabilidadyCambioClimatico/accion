@@ -238,6 +238,10 @@ class HomeController < ApplicationController
         @acuerdo_seleccionado = ReporteriaDato.find_by(ruta: 'acuerdo-seleccionado', acuerdo_id: params[:acuerdo_id], vista: @vista)
       end
 
+      if @acuerdo_seleccionado.nil?
+        redirect_to root_path, alert: "No se encontraron datos para el acuerdo seleccionado." and return
+      end
+
     end
   end
 
