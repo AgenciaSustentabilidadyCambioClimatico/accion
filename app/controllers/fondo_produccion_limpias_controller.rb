@@ -1085,26 +1085,26 @@ class FondoProduccionLimpiasController < ApplicationController
         .select("contribuyentes.id, contribuyentes.rut, contribuyentes.dv, contribuyentes.razon_social")
         .where(equipo_empresas: {flujo_id: @tarea_pendiente.flujo_id})
         .all
-     
-        respond_to do |format|
-        if @user.update(custom_params[:user]) && @equipo_temporal.save
-          if RegistroProveedor.unscoped.where(rut: @user.rut).count == 0
-            if params[:equipo_trabajo][:tipo_equipo].to_i != 3
-              if @registro_proveedor.save
-                #flash[:success] = 'Consultor creado exitosamente.'
-                format.js { render 'update_modal', locals: { user: @user, equipo: @equipo_temporal, tarea_pendiente: @tarea_pendiente } }
-              end
-            else
-              format.js { render 'update_modal', locals: { user: @user, equipo: @equipo_temporal, tarea_pendiente: @tarea_pendiente } }
-            end
-          else
-            #flash[:success] = 'Consultor creado exitosamente.'
-            format.js { render 'update_modal', locals: { user: @user, equipo: @equipo_temporal, tarea_pendiente: @tarea_pendiente } }
-          end  
+
+      guardado = false
+      if @user.update(custom_params[:user]) && @equipo_temporal.save
+        if RegistroProveedor.unscoped.where(rut: @user.rut).count == 0 && params[:equipo_trabajo][:tipo_equipo].to_i != 3
+          guardado = @registro_proveedor.save
+        else
+          guardado = true
+        end
+      end
+
+      respond_to do |format|
+        if guardado
+          format.js { render 'update_modal', locals: { user: @user, equipo: @equipo_temporal, tarea_pendiente: @tarea_pendiente } }
+          format.html { redirect_to edit_fondo_produccion_limpia_path(@tarea_pendiente.id), notice: 'Consultor creado exitosamente.' }
         else
           flash[:error] = 'Hubo un problema al crear al Consultor.'
-          render 'edit'
+          format.js { render js: "alert('Hubo un problema al crear al Consultor.');" }
+          format.html { redirect_to edit_fondo_produccion_limpia_path(@tarea_pendiente.id), alert: 'Hubo un problema al crear al Consultor.' }
         end
+        format.any { head :not_acceptable }
       end
     end
 
