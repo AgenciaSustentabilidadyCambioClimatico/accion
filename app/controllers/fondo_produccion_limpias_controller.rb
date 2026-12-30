@@ -7392,10 +7392,9 @@ class FondoProduccionLimpiasController < ApplicationController
     
       def set_fondo_produccion_limpia
         @tarea_pendiente = TareaPendiente.includes([:flujo]).find(params[:id])
-        @fondo_produccion_limpia = FondoProduccionLimpia.where(flujo_id: @tarea_pendiente.flujo_id).first
-        @duracion =  @fondo_produccion_limpia.duracion
-        @meses = [1,2,3,4,5,6]
-      end  
+        @fondo_produccion_limpia = FondoProduccionLimpia.find_by(flujo_id: @tarea_pendiente.flujo_id)
+        @duracion = @fondo_produccion_limpia&.duracion
+      end
 
       def send_message(tarea, user)
         u = User.find(user)
