@@ -13,7 +13,8 @@ Rollbar.configure do |config|
   config.exception_level_filters.merge!(
     'ActionController::BadRequest' => 'ignore',
     'Rack::QueryParser::InvalidParameterError' => 'ignore',
-    'ActionController::InvalidCrossOriginRequest' => 'ignore'
+    'ActionController::InvalidCrossOriginRequest' => 'ignore',
+    'ActionController::UnknownFormat' => 'ignore'
   )
 
   # Sidekiq reintentará automáticamente ante un hipo momentáneo del servidor SMTP y 
