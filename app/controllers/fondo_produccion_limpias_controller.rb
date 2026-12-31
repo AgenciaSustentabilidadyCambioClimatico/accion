@@ -1290,15 +1290,18 @@ class FondoProduccionLimpiasController < ApplicationController
         .where(equipo_empresas: {flujo_id: @tarea_pendiente.flujo_id})
         .all
         
+      actualizado = @user.update(custom_params[:user]) && @equipo_temporal.update(custom_params_equipo[:equipo_trabajo])
+
       respond_to do |format|
-        if @user.update(custom_params[:user]) && @equipo_temporal.update(custom_params_equipo[:equipo_trabajo])
-          #flash[:success] = 'Consultor creado exitosamente.'
+        if actualizado
           format.js { render 'update_equipo', locals: { user: @user, equipo: @equipo_temporal, tarea_pendiente: @tarea_pendiente } }
-            
+          format.html { redirect_to edit_fondo_produccion_limpia_path(@tarea_pendiente.id), notice: 'Consultor actualizado exitosamente.' }
         else
-          flash[:error] = 'Hubo un problema al crear al Consultor.'
-          render 'edit'
+          flash[:error] = 'Hubo un problema al actualizar al Consultor.'
+          format.js { render js: "alert('Hubo un problema al actualizar al Consultor.');" }
+          format.html { redirect_to edit_fondo_produccion_limpia_path(@tarea_pendiente.id), alert: 'Hubo un problema al actualizar al Consultor.' }
         end
+        format.any { head :not_acceptable }
       end
     end
 
