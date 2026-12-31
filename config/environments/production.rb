@@ -29,7 +29,9 @@ Rails.application.configure do
     :password             => ENV['MAILER_SMTP_SETTINGS_PASSWORD'] || email['smtp_settings_password'],
     :authentication       => email['smtp_settings_authentication'],
     :enable_starttls_auto => ENV.key?('MAILER_SMTP_SETTINGS_ENABLE_STARTTLS_AUTO') ? ENV['MAILER_SMTP_SETTINGS_ENABLE_STARTTLS_AUTO'] == 'true' : email['smtp_settings_enable_starttls_auto'],
-    :tls                  => ENV['MAILER_SMTP_SETTINGS_TLS'] == 'true'
+    :tls                  => ENV['MAILER_SMTP_SETTINGS_TLS'] == 'true',
+    :open_timeout         => 10,
+    :read_timeout         => 30
   }
 
   config.action_mailer.perform_caching = false
@@ -44,7 +46,7 @@ Rails.application.configure do
   config.public_file_server.enabled = ENV['RAILS_SERVE_STATIC_FILES'].present?
 
   # Compress JavaScripts and CSS.
-  config.assets.js_compressor = Uglifier.new(harmony: true)
+  config.assets.js_compressor = :terser
   # config.assets.css_compressor = :sass
 
   # Do not fallback to assets pipeline if a precompiled asset is missed.
@@ -57,7 +59,7 @@ Rails.application.configure do
 
   # Specifies the header that your server uses for sending files.
   # config.action_dispatch.x_sendfile_header = 'X-Sendfile' # for Apache
-  config.action_dispatch.x_sendfile_header = 'X-Accel-Redirect' # for NGINX
+  config.action_dispatch.x_sendfile_header = nil # for NGINX
 
   # Mount Action Cable outside main process or domain
   # config.action_cable.mount_path = nil

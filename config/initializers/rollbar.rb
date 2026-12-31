@@ -9,6 +9,18 @@ Rollbar.configure do |config|
     config.enabled = false
   end
 
+  # Ignorar errores 400 por parámetros/query strings mal codificados (ej. bots o % sin escapar)
+  config.exception_level_filters.merge!(
+    'ActionController::BadRequest' => 'ignore',
+    'Rack::QueryParser::InvalidParameterError' => 'ignore',
+    'ActionController::InvalidCrossOriginRequest' => 'ignore',
+    'ActionController::UnknownFormat' => 'ignore'
+  )
+
+  # Sidekiq reintentará automáticamente ante un hipo momentáneo del servidor SMTP y 
+  # Rollbar solo te alertará si el envío falla 3 veces seguidas
+  config.sidekiq_threshold = 3
+  
   # By default, Rollbar will try to call the `current_user` controller method
   # to fetch the logged-in user object, and then call that object's `id`
   # method to fetch this property. To customize:

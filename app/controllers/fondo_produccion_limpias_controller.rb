@@ -377,88 +377,64 @@ class FondoProduccionLimpiasController < ApplicationController
 
     def guardar_usuario_entregables #FPL-00
       respond_to do |format|
-        #SE CREA FPL-01
-        institucion_postulante = ""
-        postulante = ""
-        institucion_receptora = ""
- 
         contribuyente = Contribuyente.unscoped.find(@manifestacion_de_interes.contribuyente_id)
-         
+
         if params[:manifestacion_de_interes][:nombre_acuerdo] == "opcion_1"
-          institucion_postulante =  contribuyente.id
+          institucion_postulante = contribuyente.id
           postulante = @tarea_pendiente.user_id
         else
           institucion_postulante = params[:manifestacion_de_interes][:institucion_entregables_id]
           postulante = params[:manifestacion_de_interes][:usuario_entregables_id]
-        end  
- 
-        if params[:manifestacion_de_interes][:proponente] == ""
-          institucion_receptora = contribuyente.id
-        else
-          institucion_receptora = params[:manifestacion_de_interes][:proponente]
-        end  
-        tarea_fondo = Tarea.find_by_codigo(Tarea::COD_FPL_01)
-        pers = Persona.where(user_id: postulante).first
-        
-        custom_params_tarea_pendiente = {
-          tarea_pendientes: {
-            flujo_id: @flujo.id,
-            tarea_id: tarea_fondo.id,
-            estado_tarea_pendiente_id: EstadoTareaPendiente::NO_INICIADA,
-            user_id:  postulante,
-            persona_id: pers.id,
-            data: { }
-          }
-        }
-
-        @tarea_pendientes = TareaPendiente.new(custom_params_tarea_pendiente[:tarea_pendientes])
-        @tarea_pendientes.save 
-        
-        #Se inserta en el mapa de actores al nuevo postulante
-        mapa = MapaDeActor.find_or_create_by({
-          flujo_id: @flujo.id,
-          rol_id: Rol::PROPONENTE, 
-          persona_id: pers.id
-        })
-
-        #SE ENVIAR EL MAIL AL RESPONSABLE
-        mdi = @manifestacion_de_interes
-        @tarea_pendiente.pasar_a_siguiente_tarea 'A'
-
-        #SE CAMBIA EL ESTADO DEL FPL-00 A 2
-        tarea_fondo_FPL_00 = Tarea.find_by_codigo(Tarea::COD_FPL_00)
-        tarea_pendiente_FPL_00 = TareaPendiente.find_by(tarea_id: tarea_fondo_FPL_00.id, flujo_id: @flujo.id)
-
-        tarea_pendiente_FPL_00.estado_tarea_pendiente_id = EstadoTareaPendiente::ENVIADA
-        tarea_pendiente_FPL_00.save 
-        
-        #Se asigna duracion en meses segun tipo de instrumento
-        if @flujo.tipo_instrumento_id == TipoInstrumento::FPL_LINEA_1_1 || @flujo.tipo_instrumento_id == TipoInstrumento::FPL_LINEA_5_1 
-          meses = FondoProduccionLimpia::DURACION_FPL_LINEA_1_1
-        elsif @flujo.tipo_instrumento_id == TipoInstrumento::FPL_LINEA_1_2_1 || @flujo.tipo_instrumento_id == TipoInstrumento::FPL_LINEA_1_2_2 
-          meses = FondoProduccionLimpia::DURACION_FPL_LINEA_1_2
-        elsif @flujo.tipo_instrumento_id == TipoInstrumento::FPL_LINEA_1_3
-          meses = FondoProduccionLimpia::DURACION_FPL_LINEA_1_3
-        elsif @flujo.tipo_instrumento_id == TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_DIAGNOSTICO || @flujo.tipo_instrumento_id == TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO || @flujo.tipo_instrumento_id == TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO_2 || @flujo.tipo_instrumento_id == TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_EVALUACION
-          meses = FondoProduccionLimpia::DURACION_FPL_EXTRAPRESUPUESTARIO
-        else
-          meses = FondoProduccionLimpia::DURACION_FPL_LINEA_1_1
         end
 
-        custom_params = {
-          fondo_produccion_limpia: {
-            institucion_entregables_id: institucion_postulante,
-            usuario_entregables_id: postulante,
-            institucion_receptor_cof_fpl_id: institucion_receptora,
-            duracion: meses
-          }
-        }
-        @fondo_produccion_limpia.update(custom_params[:fondo_produccion_limpia])
+        institucion_receptora = if params[:manifestacion_de_interes][:proponente].blank?
+                                  contribuyente.id
+                                else
+                                  params[:manifestacion_de_interes][:proponente]
+                                end
+
+        # Buscar la Persona asociada tanto al user_id como al contribuyente postulante
+        pers = Persona.find_by(user_id: postulante, contribuyente_id: institucion_postulante) ||
+              Persona.find_by(user_id: postulante)
+
+        # Asegurar que el proponente en MapaDeActor del flujo sea la persona elegida
+        mapa_proponente = MapaDeActor.find_or_initialize_by(flujo_id: @flujo.id, rol_id: Rol::PROPONENTE)
+        mapa_proponente.persona_id = pers.id
+        mapa_proponente.save!
+
+        # pasar_a_siguiente_tarea 'A' crea automáticamente FPL-01 para el proponente del mapa de actores y envía el correo
+        @tarea_pendiente.pasar_a_siguiente_tarea 'A'
+
+        # Se asigna duración en meses según tipo de instrumento
+        meses = case @flujo.tipo_instrumento_id
+                when TipoInstrumento::FPL_LINEA_1_1, TipoInstrumento::FPL_LINEA_5_1
+                  FondoProduccionLimpia::DURACION_FPL_LINEA_1_1
+                when TipoInstrumento::FPL_LINEA_1_2_1, TipoInstrumento::FPL_LINEA_1_2_2
+                  FondoProduccionLimpia::DURACION_FPL_LINEA_1_2
+                when TipoInstrumento::FPL_LINEA_1_3
+                  FondoProduccionLimpia::DURACION_FPL_LINEA_1_3
+                when TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_DIAGNOSTICO,
+                    TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO,
+                    TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO_2,
+                    TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_EVALUACION
+                  FondoProduccionLimpia::DURACION_FPL_EXTRAPRESUPUESTARIO
+                else
+                  FondoProduccionLimpia::DURACION_FPL_LINEA_1_1
+                end
+
+        @fondo_produccion_limpia.update(
+          institucion_entregables_id: institucion_postulante,
+          usuario_entregables_id: postulante,
+          institucion_receptor_cof_fpl_id: institucion_receptora,
+          duracion: meses
+        )
 
         msj = 'Asignacion postulante y encargado de financiamiento guardado correctamente'
-        format.js { flash.now[:success] = msj
-          render js: "window.location='#{root_path}'"}
-        format.html { redirect_to root_path, flash: {notice: msj }}
+        format.js {
+          flash.now[:success] = msj
+          render js: "window.location='#{root_path}'"
+        }
+        format.html { redirect_to root_path, flash: { notice: msj } }
       end
     end
 
@@ -1141,26 +1117,26 @@ class FondoProduccionLimpiasController < ApplicationController
         .select("contribuyentes.id, contribuyentes.rut, contribuyentes.dv, contribuyentes.razon_social")
         .where(equipo_empresas: {flujo_id: @tarea_pendiente.flujo_id})
         .all
-     
-        respond_to do |format|
-        if @user.update(custom_params[:user]) && @equipo_temporal.save
-          if RegistroProveedor.unscoped.where(rut: @user.rut).count == 0
-            if params[:equipo_trabajo][:tipo_equipo].to_i != 3
-              if @registro_proveedor.save
-                #flash[:success] = 'Consultor creado exitosamente.'
-                format.js { render 'update_modal', locals: { user: @user, equipo: @equipo_temporal, tarea_pendiente: @tarea_pendiente } }
-              end
-            else
-              format.js { render 'update_modal', locals: { user: @user, equipo: @equipo_temporal, tarea_pendiente: @tarea_pendiente } }
-            end
-          else
-            #flash[:success] = 'Consultor creado exitosamente.'
-            format.js { render 'update_modal', locals: { user: @user, equipo: @equipo_temporal, tarea_pendiente: @tarea_pendiente } }
-          end  
+
+      guardado = false
+      if @user.update(custom_params[:user]) && @equipo_temporal.save
+        if RegistroProveedor.unscoped.where(rut: @user.rut).count == 0 && params[:equipo_trabajo][:tipo_equipo].to_i != 3
+          guardado = @registro_proveedor.save
+        else
+          guardado = true
+        end
+      end
+
+      respond_to do |format|
+        if guardado
+          format.js { render 'update_modal', locals: { user: @user, equipo: @equipo_temporal, tarea_pendiente: @tarea_pendiente } }
+          format.html { redirect_to edit_fondo_produccion_limpia_path(@tarea_pendiente.id), notice: 'Consultor creado exitosamente.' }
         else
           flash[:error] = 'Hubo un problema al crear al Consultor.'
-          render 'edit'
+          format.js { render js: "alert('Hubo un problema al crear al Consultor.');" }
+          format.html { redirect_to edit_fondo_produccion_limpia_path(@tarea_pendiente.id), alert: 'Hubo un problema al crear al Consultor.' }
         end
+        format.any { head :not_acceptable }
       end
     end
 
@@ -1356,15 +1332,18 @@ class FondoProduccionLimpiasController < ApplicationController
         .where(equipo_empresas: {flujo_id: @tarea_pendiente.flujo_id})
         .all
         
+      actualizado = @user.update(custom_params[:user]) && @equipo_temporal.update(custom_params_equipo[:equipo_trabajo])
+
       respond_to do |format|
-        if @user.update(custom_params[:user]) && @equipo_temporal.update(custom_params_equipo[:equipo_trabajo])
-          #flash[:success] = 'Consultor creado exitosamente.'
+        if actualizado
           format.js { render 'update_equipo', locals: { user: @user, equipo: @equipo_temporal, tarea_pendiente: @tarea_pendiente } }
-            
+          format.html { redirect_to edit_fondo_produccion_limpia_path(@tarea_pendiente.id), notice: 'Consultor actualizado exitosamente.' }
         else
-          flash[:error] = 'Hubo un problema al crear al Consultor.'
-          render 'edit'
+          flash[:error] = 'Hubo un problema al actualizar al Consultor.'
+          format.js { render js: "alert('Hubo un problema al actualizar al Consultor.');" }
+          format.html { redirect_to edit_fondo_produccion_limpia_path(@tarea_pendiente.id), alert: 'Hubo un problema al actualizar al Consultor.' }
         end
+        format.any { head :not_acceptable }
       end
     end
 
@@ -1393,13 +1372,14 @@ class FondoProduccionLimpiasController < ApplicationController
 
     def eliminar_recursos_humanos
       eliminar = RecursoHumano.find_by(id: params[:rr_hh_id])
-      equipo_trabajo_id = eliminar.equipo_trabajo_id
+      return head :not_found if eliminar.nil?
 
+      equipo_trabajo_id = eliminar.equipo_trabajo_id
       tipo_aporte = params[:tipo_aporte]
 
       if tipo_aporte == "2"
         equipo = EquipoTrabajo.find_by(id: equipo_trabajo_id)
-        if equipo.contribuyente_id != nil
+        if equipo&.contribuyente_id.present?
           tipo_aporte = "1"
         end
       end
@@ -2066,7 +2046,7 @@ class FondoProduccionLimpiasController < ApplicationController
           objetivos_especifico_id: params['objetivos_especifico_id']
         )
         .where("correlativo LIKE ?", "#{correlativo_objetivo}.%")
-        .order("CAST(split_part(correlativo, '.', 2) AS INTEGER) DESC")
+        .order(Arel.sql("CAST(split_part(correlativo, '.', 2) AS INTEGER) DESC"))
         .limit(1)
         .pluck(:correlativo)
         .first
@@ -2218,7 +2198,7 @@ class FondoProduccionLimpiasController < ApplicationController
           objetivos_especifico_id: params['objetivos_especifico_id']
         )
         .where("correlativo LIKE ?", "#{correlativo_objetivo}.%")
-        .order("CAST(split_part(correlativo, '.', 2) AS INTEGER) DESC")
+        .order(Arel.sql("CAST(split_part(correlativo, '.', 2) AS INTEGER) DESC"))
         .limit(1)
         .pluck(:correlativo)
         .first
@@ -2296,7 +2276,7 @@ class FondoProduccionLimpiasController < ApplicationController
           
           if params[:comunasIds].present?
             # Eliminar todas las entradas para el flujo actual
-            ComunasFlujo.where(flujo_id: @flujo.id).destroy_all
+            ComunasFlujo.where(flujo_id: @flujo.id).delete_all
             
             # Recorre el array de comunas
             comunas = JSON.parse(params[:comunasIds]) # Asegúrate de parsear el JSON aquí
@@ -2349,7 +2329,7 @@ class FondoProduccionLimpiasController < ApplicationController
             end
           else
             # Si no se seleccionó ninguna comuna, eliminar todas las que correspondan al flujo_id
-            ComunasFlujo.where(flujo_id: @flujo.id).destroy_all 
+            ComunasFlujo.where(flujo_id: @flujo.id).delete_all 
             puts "No se seleccionó ninguna comuna"
           end
           
@@ -2503,6 +2483,21 @@ class FondoProduccionLimpiasController < ApplicationController
 
         tarea_pendiente_FPL_01.estado_tarea_pendiente_id = EstadoTareaPendiente::ENVIADA
         tarea_pendiente_FPL_01.save  
+
+        ## Graba comentarios en tabla comentario_flujos
+        custom_params_comentarios = {
+          cuestionario_flujos: {
+            flujo_id: @flujo.id,
+            user_id: @tarea_pendiente.user_id,
+            tarea_id: tarea_fondo_FPL_01.id,
+            comentario: "Creación"
+          }
+        }
+
+        comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+        comentario.save
+
+        generar_formulario_modificacion_fpl(tarea_fondo_FPL_01.codigo, @flujo.id, @tarea_pendiente.id)
 
         msj = 'Postulación a Fondo de Producción Limpia enviada correctamente'
         format.js { flash.now[:success] = msj
@@ -2691,6 +2686,8 @@ class FondoProduccionLimpiasController < ApplicationController
       set_actividades_x_linea
       set_plan_actividades
       set_costos 
+
+      get_historial_cambios(Tarea::COD_FPL_03)
     end
 
     def revisar_admisibilidad  #TAREA FPL-003
@@ -2745,6 +2742,20 @@ class FondoProduccionLimpiasController < ApplicationController
           @cuestionario_fpl.save
         end
       end
+
+      
+      ##Graba comentarios en tabla comentario_flujos
+      tarea_fondo_fpl_03 = Tarea.find_by_codigo(Tarea::COD_FPL_03)
+      custom_params_comentarios = {
+        cuestionario_flujos: {
+           flujo_id: params['flujo_id'],
+           user_id: @tarea_pendiente.user_id,
+           tarea_id: tarea_fondo_fpl_03.id
+        }
+      }
+ 
+      comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+      comentario.save
 
       #consulta si FPL_04 existe en estado enviada
       tarea_fondo_fpl_04 = Tarea.find_by_codigo(Tarea::COD_FPL_04)
@@ -2823,6 +2834,8 @@ class FondoProduccionLimpiasController < ApplicationController
       set_actividades_x_linea
       set_plan_actividades
       set_costos 
+
+      get_historial_cambios(Tarea::COD_FPL_04)
     end
 
     def revisar_admisibilidad_tecnica  #TAREA FPL-004
@@ -2877,6 +2890,19 @@ class FondoProduccionLimpiasController < ApplicationController
           @cuestionario_fpl.save
         end        
       end
+
+      ##Graba comentarios en tabla comentario_flujos
+      tarea_fondo_fpl_04 = Tarea.find_by_codigo(Tarea::COD_FPL_04)
+      custom_params_comentarios = {
+        cuestionario_flujos: {
+           flujo_id: params['flujo_id'],
+           user_id: @tarea_pendiente.user_id,
+           tarea_id: tarea_fondo_fpl_04.id
+        }
+      }
+
+      comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+      comentario.save
 
       #consulta si FPL_03 existe en estado enviada
       tarea_fondo_fpl_03 = Tarea.find_by_codigo(Tarea::COD_FPL_03)
@@ -2957,6 +2983,8 @@ class FondoProduccionLimpiasController < ApplicationController
       set_plan_actividades
       set_costos 
       set_descargables
+
+      get_historial_cambios(Tarea::COD_FPL_05)
     end
   
     def revisar_admisibilidad_juridica  #TAREA FPL-05
@@ -3026,6 +3054,19 @@ class FondoProduccionLimpiasController < ApplicationController
         end  
         
       end
+
+      ##Graba comentarios en tabla comentario_flujos
+      tarea_fondo_fpl_05 = Tarea.find_by_codigo(Tarea::COD_FPL_05)
+      custom_params_comentarios = {
+        cuestionario_flujos: {
+           flujo_id: params['flujo_id'],
+           user_id: @tarea_pendiente.user_id,
+           tarea_id: tarea_fondo_fpl_05.id
+        }
+      }
+
+      comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+      comentario.save
 
       #CONSULTA SI EXISTE ALGUN CUESTIONARIO RECHAZADO O CON OBSERVACIONES
       #EL CODIGO 1 REPRESENTA APROBADO
@@ -3157,8 +3198,9 @@ class FondoProduccionLimpiasController < ApplicationController
       set_equipo_trabajo
       set_actividades_x_linea
       set_plan_actividades
-      set_costos 
-      set_comentarios
+      set_costos
+    
+      get_historial_cambios(Tarea::COD_FPL_06)
     end
 
     def revisar_pertinencia_factibilidad
@@ -3481,7 +3523,8 @@ class FondoProduccionLimpiasController < ApplicationController
         comentarios = ComentarioFlujo.includes(:user).where(flujo_id: @tarea_pendiente.flujo_id, tarea_id: tarea_fondo.id)
         
         pdf = @fondo_produccion_limpia.generar_pdf(cuestionario_observacion.revision, objetivo_especificos, postulantes, consultores, empresas, actividades, costos, tipo_instrumento, 
-                                                   costos_seguimiento, confinanciamiento_empresa, @fondo_produccion_limpia, manifestacion_de_interes, nombre_tipo_instrumento, comentarios)
+                                                   costos_seguimiento, confinanciamiento_empresa, @fondo_produccion_limpia, manifestacion_de_interes, nombre_tipo_instrumento, comentarios,
+                                                   @tarea_pendiente)
         
         #SE ACTIVA EL FLUJO FPL-07, FPL-08 O AMBOS DEPENDIENDO DE LAS OBSERVACIONES ENCONTRADA SEN CADA UNA DE LAS PERTINENCIAS
         #consulto si la pertinencia financiera es distinto a 0 se devuelve la evaluacion al postulante FPL-001, y el postulante debe corregir y volver a enviar al FPL-03
@@ -3662,7 +3705,7 @@ class FondoProduccionLimpiasController < ApplicationController
       
       if params[:comunasIds].present?
         # Eliminar todas las entradas para el flujo actual
-        ComunasFlujo.where(flujo_id: @flujo.id).destroy_all
+        ComunasFlujo.where(flujo_id: @flujo.id).delete_all
         
         # Recorre el array de comunas
         comunas = JSON.parse(params[:comunasIds]) # Asegúrate de parsear el JSON aquí
@@ -3715,7 +3758,7 @@ class FondoProduccionLimpiasController < ApplicationController
         end
       else
         # Si no se seleccionó ninguna comuna, eliminar todas las que correspondan al flujo_id
-        ComunasFlujo.where(flujo_id: @flujo.id).destroy_all 
+        ComunasFlujo.where(flujo_id: @flujo.id).delete_all 
         puts "No se seleccionó ninguna comuna"
       end
 
@@ -3736,6 +3779,38 @@ class FondoProduccionLimpiasController < ApplicationController
      
       #SE ENVIAR EL MAIL AL RESPONSABLE
       mdi = @manifestacion_de_interes
+
+      ## Graba comentarios en tabla comentario_flujos
+      correlativo = ComentarioFlujo.where(flujo_id: @tarea_pendiente.flujo_id, tarea_id: tarea_fondo_fpl_07.id).count + 1
+
+      ordinales = {
+        1 => "1era.",
+        2 => "2da.",
+        3 => "3era.",
+        4 => "4ta.",
+        5 => "5ta.",
+        6 => "6ta.",
+        7 => "7ma.",
+        8 => "8va.",
+        9 => "9na.",
+        10 => "10ma."
+      }
+      prefijo_ordinal = ordinales[correlativo] || "#{correlativo}ta."
+
+      custom_params_comentarios = {
+        cuestionario_flujos: {
+          flujo_id: @flujo.id,
+          user_id: @tarea_pendiente.user_id,
+          tarea_id: @tarea&.id,
+          comentario: "#{prefijo_ordinal} Modificación Observaciones financieras"
+        }
+      }
+
+      comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+      comentario.save
+
+      generar_formulario_modificacion_fpl(@tarea&.codigo, @flujo.id, @tarea_pendiente.id)
+
       @tarea_pendiente.pasar_a_siguiente_tarea 'A'
 
       respond_to do |format|
@@ -3856,7 +3931,7 @@ class FondoProduccionLimpiasController < ApplicationController
       
       if params[:comunasIds].present?
         # Eliminar todas las entradas para el flujo actual
-        ComunasFlujo.where(flujo_id: @flujo.id).destroy_all
+        ComunasFlujo.where(flujo_id: @flujo.id).delete_all
         
         # Recorre el array de comunas
         comunas = JSON.parse(params[:comunasIds]) # Asegúrate de parsear el JSON aquí
@@ -3909,7 +3984,7 @@ class FondoProduccionLimpiasController < ApplicationController
         end
       else
         # Si no se seleccionó ninguna comuna, eliminar todas las que correspondan al flujo_id
-        ComunasFlujo.where(flujo_id: @flujo.id).destroy_all 
+        ComunasFlujo.where(flujo_id: @flujo.id).delete_all 
         puts "No se seleccionó ninguna comuna"
       end
       
@@ -3930,6 +4005,38 @@ class FondoProduccionLimpiasController < ApplicationController
 
       #SE ENVIAR EL MAIL AL RESPONSABLE
       mdi = @manifestacion_de_interes
+
+      ## Graba comentarios en tabla comentario_flujos
+      correlativo = ComentarioFlujo.where(flujo_id: @tarea_pendiente.flujo_id, tarea_id: tarea_fondo_fpl_08.id).count + 1
+
+      ordinales = {
+        1 => "1era.",
+        2 => "2da.",
+        3 => "3era.",
+        4 => "4ta.",
+        5 => "5ta.",
+        6 => "6ta.",
+        7 => "7ma.",
+        8 => "8va.",
+        9 => "9na.",
+        10 => "10ma."
+      }
+      prefijo_ordinal = ordinales[correlativo] || "#{correlativo}ta."
+
+      custom_params_comentarios = {
+        cuestionario_flujos: {
+          flujo_id: @flujo.id,
+          user_id: @tarea_pendiente.user_id,
+          tarea_id: @tarea&.id,
+          comentario: "#{prefijo_ordinal} Modificación Observaciones técnicas"
+        }
+      }
+
+      comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+      comentario.save
+
+      generar_formulario_modificacion_fpl(@tarea&.codigo, @flujo.id, @tarea_pendiente.id)
+      
       @tarea_pendiente.pasar_a_siguiente_tarea 'A'
   
       respond_to do |format|
@@ -4037,6 +4144,38 @@ class FondoProduccionLimpiasController < ApplicationController
       
       #SE ENVIAR EL MAIL AL RESPONSABLE
       mdi = @manifestacion_de_interes
+
+      ## Graba comentarios en tabla comentario_flujos
+      correlativo = ComentarioFlujo.where(flujo_id: @tarea_pendiente.flujo_id, tarea_id: tarea_fondo_fpl_09.id).count + 1
+
+      ordinales = {
+        1 => "1era.",
+        2 => "2da.",
+        3 => "3era.",
+        4 => "4ta.",
+        5 => "5ta.",
+        6 => "6ta.",
+        7 => "7ma.",
+        8 => "8va.",
+        9 => "9na.",
+        10 => "10ma."
+      }
+      prefijo_ordinal = ordinales[correlativo] || "#{correlativo}ta."
+
+      custom_params_comentarios = {
+        cuestionario_flujos: {
+          flujo_id: @flujo.id,
+          user_id: @tarea_pendiente.user_id,
+          tarea_id: @tarea&.id,
+          comentario: "#{prefijo_ordinal} Modificación a Observaciones jurídicas"
+        }
+      }
+
+      comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+      comentario.save
+
+      generar_formulario_modificacion_fpl(@tarea&.codigo, @flujo.id, @tarea_pendiente.id)
+      
       @tarea_pendiente.pasar_a_siguiente_tarea 'A'
      
       respond_to do |format|
@@ -4080,6 +4219,8 @@ class FondoProduccionLimpiasController < ApplicationController
       set_plan_actividades
       set_costos 
       set_descargables
+
+      get_historial_cambios(Tarea::COD_FPL_06)
     end
 
     def enviar_evaluacion_general
@@ -4128,6 +4269,9 @@ class FondoProduccionLimpiasController < ApplicationController
 
         #SE ENVIAR EL MAIL AL RESPONSABLE
         mdi = @manifestacion_de_interes
+
+        generar_formulario_modificacion_fpl(@tarea&.codigo, @flujo.id, @tarea_pendiente.id)
+
         @tarea_pendiente.pasar_a_siguiente_tarea 'A'
 
         respond_to do |format|
@@ -4360,11 +4504,19 @@ class FondoProduccionLimpiasController < ApplicationController
       mes_seleccionado = params[:mes_a_rendir].presence || 1
 
       ActiveRecord::Base.transaction do
+        id_postulante = @tarea_pendiente.user_id.presence || current_user&.id
+
         @rendicion = RendicionFpl.find_or_create_by!(
           flujo_id: @tarea_pendiente.flujo_id, 
           mes_a_rendir: mes_seleccionado
         ) do |r|
           r.estado = :borrador
+          r.postulante_id = id_postulante if r.respond_to?(:postulante_id=)
+        end
+
+        # Si el registro ya existía de antes sin postulante_id, se actualiza
+        if @rendicion.respond_to?(:postulante_id=) && @rendicion.postulante_id.blank?
+          @rendicion.postulante_id = id_postulante
         end
 
         # CONSTRUCCIÓN SEGURA SIN COLISIONES DE CLAVES (SEPARA ACTIVIDAD_ID DE PK)
@@ -5681,77 +5833,87 @@ class FondoProduccionLimpiasController < ApplicationController
     def descargar_pdf
       t_inicio = Time.now
       Rails.logger.info "=== [RADAR 1] INICIANDO STREAMER (t=0s) ==="
-      
+
       flujo = Flujo.find(params[:id])
       @fondo_produccion_limpia = FondoProduccionLimpia.find(flujo.fondo_produccion_limpia_id)
 
       revision = params[:revision].presence || "1"
-      nombre_archivo = "fondo_produccion_limpia_#{flujo.fondo_produccion_limpia_id}_#{revision}.pdf"
-      pdf_file_name = "accion/public/uploads/fondo_produccion_limpia/pdf/#{nombre_archivo}"
+      nombre_archivo = "fondo_produccion_limpia_#{@fondo_produccion_limpia.id}_#{revision}.pdf"
 
       begin
-        # 1. Verificación local
-        rutas_locales = [
-          Rails.root.join('public', 'uploads', 'fondo_produccion_limpia', 'pdf', nombre_archivo),
-          Rails.root.join('accion', 'public', 'uploads', 'fondo_produccion_limpia', 'pdf', nombre_archivo)
-        ]
-
-        rutas_locales.each do |ruta|
-          if File.exist?(ruta)
-            return send_data File.read(ruta), type: "application/pdf", disposition: "attachment", filename: nombre_archivo
-          end
-        end
-
-        # 2. Obtener URL via CarrierWave SIN carpetas extra
-        Rails.logger.info "=== [RADAR 2] PIDIENDO URL VIA CARRIERWAVE ==="
-        
-        # Creamos un Uploader al vuelo que no agregue 'uploads/' al inicio
+        # 1. Instanciamos el uploader con el store_dir idéntico al generador
         uploader_class = Class.new(CarrierWave::Uploader::Base) do
           def store_dir
-            nil # Le decimos estrictamente que la ruta es exacta, sin prefijos
+            "accion/public/uploads/fondo_produccion_limpia/pdf"
           end
         end
-        
+
         uploader = uploader_class.new
-        uploader.retrieve_from_store!(pdf_file_name)
-        url_firmada = uploader.url
-        
-        Rails.logger.info "=== [RADAR URL] #{url_firmada} ==="
+        uploader.retrieve_from_store!(nombre_archivo)
 
-        # 3. Cabeceras
-        response.headers['Content-Type'] = "application/pdf"
-        response.headers['Content-Disposition'] = "attachment; filename=\"#{nombre_archivo}\""
-        response.headers['X-Accel-Buffering'] = 'no'
-        response.headers['Cache-Control'] = 'no-cache'
+        # 2. CASO DESARROLLO (Almacenamiento Local / File System)
+        ruta_en_disco = uploader.file&.path || uploader.path
 
-        # 4. El Streamer inteligente
-        Rails.logger.info "=== [RADAR 3] ABRIENDO CONEXIÓN DIRECTA ==="
-        uri = URI(url_firmada)
-        
-        self.response_body = Enumerator.new do |yielder|
-          require 'net/http'
-          Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
-            http.read_timeout = 600
-            request = Net::HTTP::Get.new(uri.request_uri) 
-            
-            http.request(request) do |azure_response|
-              if azure_response.code.to_i == 200
-                Rails.logger.info "=== [RADAR 4] CODIGO 200 OK. ENVIANDO PDF ==="
-                azure_response.read_body do |chunk|
-                  yielder << chunk
+        rutas_candidatas = [
+          ruta_en_disco,
+          Rails.root.join("public", "accion", "public", "uploads", "fondo_produccion_limpia", "pdf", nombre_archivo),
+          Rails.root.join("accion", "public", "uploads", "fondo_produccion_limpia", "pdf", nombre_archivo),
+          Rails.root.join("public", "uploads", "fondo_produccion_limpia", "pdf", nombre_archivo)
+        ].compact
+
+        archivo_encontrado = rutas_candidatas.find { |ruta| File.exist?(ruta) }
+
+        if archivo_encontrado
+          Rails.logger.info "=== [RADAR LOCAL] ARCHIVO ENCONTRADO EN DISCO: #{archivo_encontrado} ==="
+          return send_file archivo_encontrado,
+                          type: "application/pdf",
+                          disposition: "attachment",
+                          filename: nombre_archivo
+        end
+
+        # 3. CASO PRODUCCIÓN / AZURE (Storage Remoto)
+        url_firmada = uploader.url.to_s
+        Rails.logger.info "=== [RADAR URL REMOTA] #{url_firmada} ==="
+
+        if url_firmada.start_with?("http://", "https://")
+          uri = URI.parse(url_firmada)
+
+          response.headers['Content-Type'] = "application/pdf"
+          response.headers['Content-Disposition'] = "attachment; filename=\"#{nombre_archivo}\""
+          response.headers['X-Accel-Buffering'] = 'no'
+          response.headers['Cache-Control'] = 'no-cache'
+
+          Rails.logger.info "=== [RADAR 3] ABRIENDO CONEXIÓN DIRECTA REMOTA ==="
+          self.response_body = Enumerator.new do |yielder|
+            require 'net/http'
+            Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
+              http.read_timeout = 600
+              request = Net::HTTP::Get.new(uri.request_uri)
+
+              http.request(request) do |azure_response|
+                if azure_response.code.to_i == 200
+                  Rails.logger.info "=== [RADAR 4] CODIGO 200 OK. ENVIANDO PDF ==="
+                  azure_response.read_body do |chunk|
+                    yielder << chunk
+                  end
+                else
+                  error_xml = azure_response.read_body
+                  Rails.logger.error "=== [ERROR AZURE #{azure_response.code}] #{error_xml} ==="
+                  yielder << "Error de Azure: #{azure_response.code}. Verifica los logs."
                 end
-              else
-                error_xml = azure_response.read_body
-                Rails.logger.error "=== [ERROR AZURE #{azure_response.code}] #{error_xml} ==="
-                yielder << "Error de Azure: #{azure_response.code}. Verifica los logs."
               end
             end
           end
+          return
         end
 
+        # 4. En caso de que no exista ni en local ni en URL remota
+        flash[:alert] = "El archivo PDF no fue encontrado ni localmente ni en Azure."
+        redirect_to(request.referer || root_path)
+
       rescue StandardError => e
-        Rails.logger.error "=== [ERROR] #{e.class} - #{e.message} ==="
-        flash[:alert] = "Error: #{e.message}"
+        Rails.logger.error "=== [ERROR] #{e.class}: #{e.message} ==="
+        flash[:alert] = "Error al descargar PDF: #{e.message}"
         redirect_to(request.referer || root_path)
       end
     end
@@ -6005,72 +6167,288 @@ class FondoProduccionLimpiasController < ApplicationController
       @fondo_produccion_limpia = FondoProduccionLimpia.find(flujo.fondo_produccion_limpia_id)
 
       revision = params[:revision].presence || "1"
-      nombre_archivo = "admisibilidad_juridica_#{flujo.fondo_produccion_limpia_id}_#{revision}.pdf"
-      pdf_file_name = "accion/public/uploads/fondo_produccion_limpia/admisibilidad/#{nombre_archivo}"
+      nombre_archivo = "admisibilidad_juridica_#{@fondo_produccion_limpia.id}_#{revision}.pdf"
+      pdf_relative_path = "accion/public/uploads/fondo_produccion_limpia/admisibilidad/#{nombre_archivo}"
 
       begin
-        # 1. Verificación local
-        rutas_locales = [
-          Rails.root.join('public', 'uploads', 'fondo_produccion_limpia', 'admisibilidad', nombre_archivo),
-          Rails.root.join('accion', 'public', 'uploads', 'fondo_produccion_limpia', 'admisibilidad', nombre_archivo)
-        ]
-
-        rutas_locales.each do |ruta|
-          if File.exist?(ruta)
-            return send_data File.read(ruta), type: "application/pdf", disposition: "attachment", filename: nombre_archivo
-          end
-        end
-
-        # 2. Obtener URL via CarrierWave SIN carpetas extra
-        Rails.logger.info "=== [RADAR 2] PIDIENDO URL VIA CARRIERWAVE ==="
-        
-        # Creamos un Uploader al vuelo que no agregue 'uploads/' al inicio
+        # 1. Instanciamos el uploader con la MISMA configuración con la que se guardó
         uploader_class = Class.new(CarrierWave::Uploader::Base) do
           def store_dir
-            nil # Le decimos estrictamente que la ruta es exacta, sin prefijos
+            "accion/public/uploads/fondo_produccion_limpia/admisibilidad"
           end
         end
-        
+
         uploader = uploader_class.new
-        uploader.retrieve_from_store!(pdf_file_name)
-        url_firmada = uploader.url
-        
-        Rails.logger.info "=== [RADAR URL] #{url_firmada} ==="
+        # Recuperamos el archivo por su nombre simple (ya que store_dir tiene la carpeta)
+        uploader.retrieve_from_store!(nombre_archivo)
 
-        # 3. Cabeceras
-        response.headers['Content-Type'] = "application/pdf"
-        response.headers['Content-Disposition'] = "attachment; filename=\"#{nombre_archivo}\""
-        response.headers['X-Accel-Buffering'] = 'no'
-        response.headers['Cache-Control'] = 'no-cache'
+        # 2. CASO DESARROLLO (Almacenamiento Local / File System)
+        # CarrierWave provee uploader.file.path o uploader.path con la ruta real en disco
+        ruta_en_disco = uploader.file&.path || uploader.path
 
-        # 4. El Streamer inteligente
-        Rails.logger.info "=== [RADAR 3] ABRIENDO CONEXIÓN DIRECTA ==="
-        uri = URI(url_firmada)
-        
-        self.response_body = Enumerator.new do |yielder|
-          require 'net/http'
-          Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
-            http.read_timeout = 600
-            request = Net::HTTP::Get.new(uri.request_uri) 
-            
-            http.request(request) do |azure_response|
-              if azure_response.code.to_i == 200
-                Rails.logger.info "=== [RADAR 4] CODIGO 200 OK. ENVIANDO PDF ==="
-                azure_response.read_body do |chunk|
-                  yielder << chunk
+        # Lista de posibles rutas locales por si existe en alguna de las carpetas conocidas
+        rutas_candidatas = [
+          ruta_en_disco,
+          Rails.root.join("public", "accion", "public", "uploads", "fondo_produccion_limpia", "admisibilidad", nombre_archivo),
+          Rails.root.join("accion", "public", "uploads", "fondo_produccion_limpia", "admisibilidad", nombre_archivo),
+          Rails.root.join("public", "uploads", "fondo_produccion_limpia", "admisibilidad", nombre_archivo)
+        ].compact
+
+        archivo_encontrado = rutas_candidatas.find { |ruta| File.exist?(ruta) }
+
+        if archivo_encontrado
+          Rails.logger.info "=== [RADAR LOCAL] ARCHIVO ENCONTRADO EN DISCO: #{archivo_encontrado} ==="
+          return send_file archivo_encontrado,
+                          type: "application/pdf",
+                          disposition: "attachment",
+                          filename: nombre_archivo
+        end
+
+        # 3. CASO PRODUCCIÓN / AZURE (Storage Remoto)
+        url_firmada = uploader.url.to_s
+        Rails.logger.info "=== [RADAR URL REMOTA] #{url_firmada} ==="
+
+        if url_firmada.start_with?("http://", "https://")
+          uri = URI.parse(url_firmada)
+
+          response.headers['Content-Type'] = "application/pdf"
+          response.headers['Content-Disposition'] = "attachment; filename=\"#{nombre_archivo}\""
+          response.headers['X-Accel-Buffering'] = 'no'
+          response.headers['Cache-Control'] = 'no-cache'
+
+          Rails.logger.info "=== [RADAR 3] ABRIENDO CONEXIÓN DIRECTA REMOTA ==="
+          self.response_body = Enumerator.new do |yielder|
+            require 'net/http'
+            Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
+              http.read_timeout = 600
+              request = Net::HTTP::Get.new(uri.request_uri)
+              
+              http.request(request) do |azure_response|
+                if azure_response.code.to_i == 200
+                  Rails.logger.info "=== [RADAR 4] CODIGO 200 OK. ENVIANDO PDF ==="
+                  azure_response.read_body do |chunk|
+                    yielder << chunk
+                  end
+                else
+                  error_xml = azure_response.read_body
+                  Rails.logger.error "=== [ERROR AZURE #{azure_response.code}] #{error_xml} ==="
+                  yielder << "Error de Azure: #{azure_response.code}. Verifica los logs."
                 end
-              else
-                error_xml = azure_response.read_body
-                Rails.logger.error "=== [ERROR AZURE #{azure_response.code}] #{error_xml} ==="
-                yielder << "Error de Azure: #{azure_response.code}. Verifica los logs."
               end
             end
           end
+          return
         end
 
+        # 4. Si no está en disco ni en URL remota
+        flash[:alert] = "El archivo PDF no fue encontrado ni localmente ni en Azure."
+        redirect_to(request.referer || root_path)
+
       rescue StandardError => e
-        Rails.logger.error "=== [ERROR] #{e.class} - #{e.message} ==="
-        flash[:alert] = "Error: #{e.message}"
+        Rails.logger.error "=== [ERROR] #{e.class}: #{e.message} ==="
+        flash[:alert] = "Error al descargar PDF: #{e.message}"
+        redirect_to(request.referer || root_path)
+      end
+    end
+
+    def generar_formulario_modificacion_fpl(codigo_tarea_param = nil, flujo_id = nil, tarea_pendiente_id = nil)
+      @flujo = Flujo.find(flujo_id)
+      @fondo_produccion_limpia = FondoProduccionLimpia.find(@flujo.fondo_produccion_limpia_id)
+
+      tp_id = tarea_pendiente_id.presence || @tarea_pendiente&.id
+
+      codigo_tarea = codigo_tarea_param.presence ||
+                     params[:codigo_tarea].presence ||
+                     @tarea&.codigo ||
+                     (Tarea.find_by(id: params[:tarea_id])&.codigo if params[:tarea_id].present?)
+      codigo_tarea = codigo_tarea.to_s.strip.upcase.presence
+
+      if codigo_tarea.present? && !FondoProduccionLimpia::TAREAS_FORMULARIO_PDF.key?(codigo_tarea)
+        Rails.logger.warn "=== TAREA NO VÁLIDA PARA GENERAR FORMULARIO PDF: #{codigo_tarea} ==="
+        return nil
+      end
+
+      flujo_apl = Flujo.find(@fondo_produccion_limpia.flujo_apl_id)
+      manifestacion_de_interes = ManifestacionDeInteres.find(flujo_apl.manifestacion_de_interes_id)
+      nombre_tipo_instrumento = obtiene_nombre_tipo_instrumento(@flujo.tipo_instrumento_id)
+
+      comentarios = ComentarioFlujo
+              .joins(:tarea)
+              .includes(:user, :tarea)
+              .where(flujo_id: @flujo.id, tareas: { codigo: %w[FPL-01 FPL-07 FPL-08 FPL-09] })
+
+      objetivo_especificos = ObjetivosEspecifico.where(flujo_id: @flujo.id).all
+      postulantes = EquipoTrabajo.where(flujo_id: @flujo.id, tipo_equipo: 3)
+      consultores = EquipoTrabajo.where(flujo_id: @flujo.id, tipo_equipo: [1, 2])
+
+      equipo_trabajos = EquipoTrabajo.where(flujo_id: @flujo.id, tipo_equipo: 4)
+      equipo_trabajo_hash = equipo_trabajos.group_by(&:registro_proveedores_id)
+      auditor_all = RegistroProveedor.where(id: equipo_trabajo_hash.keys)
+
+      auditores = auditor_all.map do |auditor|
+        {
+          auditor: auditor,
+          equipo_trabajo_ids: equipo_trabajo_hash[auditor.id].map(&:id),
+          valor_hh: equipo_trabajo_hash[auditor.id].map(&:valor_hh)
+        }
+      end
+
+      empresas = EquipoEmpresa.where(flujo_id: @flujo.id)
+      actividades = PlanActividad.actividad_detalle(@flujo.id)
+      costos = PlanActividad.costos(@flujo.id)
+      tipo_instrumento = @flujo.tipo_instrumento_id
+      costos_seguimiento = PlanActividad.costos_seguimiento(@flujo.id, tipo_instrumento)
+
+      aporte_micro = 0
+      aporte_pequena = 0
+      aporte_mediana = 0
+      tope_maximo = 0
+      confinanciamiento_empresa = nil
+
+      unless [TipoInstrumento::FPL_LINEA_1_1, TipoInstrumento::FPL_LINEA_5_1].include?(tipo_instrumento)
+        if [TipoInstrumento::FPL_LINEA_1_3, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_EVALUACION].include?(tipo_instrumento)
+          aporte_micro   = FondoProduccionLimpia::APORTE_MICRO_EMPRESA_L13
+          aporte_pequena = FondoProduccionLimpia::APORTE_PEQUEÑA_EMPRESA_L13
+          aporte_mediana = FondoProduccionLimpia::APORTE_MEDIANA_EMPRESA_L13
+          tope_maximo    = Gasto::TOPE_MAXIMO_SOLICITAR_EVALUACION_L1_3
+          obtiene_y_graba_empresas_adheridas(false)
+        else
+          aporte_micro   = FondoProduccionLimpia::APORTE_MICRO_EMPRESA
+          aporte_pequena = FondoProduccionLimpia::APORTE_PEQUEÑA_EMPRESA
+          aporte_mediana = FondoProduccionLimpia::APORTE_MEDIANA_EMPRESA
+
+          if [TipoInstrumento::FPL_LINEA_1_2_1, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO].include?(tipo_instrumento)
+            tope_maximo = Gasto::TOPE_MAXIMO_SOLICITAR_SEGUIMIENTO_L1_1
+          elsif [TipoInstrumento::FPL_LINEA_1_2_2, TipoInstrumento::FPL_EXTRAPRESUPUESTARIO_SEGUIMIENTO_2].include?(tipo_instrumento)
+            tope_maximo = Gasto::TOPE_MAXIMO_SOLICITAR_SEGUIMIENTO_L1_2
+            obtiene_y_graba_empresas_adheridas(false)
+          end
+        end
+
+        if @fondo_produccion_limpia.present?
+          tiene_empresas = @fondo_produccion_limpia.cantidad_micro_empresa != 0 ||
+                           @fondo_produccion_limpia.cantidad_pequeña_empresa != 0 ||
+                           @fondo_produccion_limpia.cantidad_mediana_empresa != 0
+
+          confinanciamiento_empresa = if tiene_empresas
+                                        FondoProduccionLimpia.calcular_suma_y_porcentaje(
+                                          @flujo.id, aporte_micro, aporte_pequena, aporte_mediana, tope_maximo
+                                        )
+                                      else
+                                        { 0 => 0, 1 => 1 }
+                                      end
+        end
+      end
+
+      begin
+        @fondo_produccion_limpia.generar_formulario_modificaciones_fpl(
+          objetivo_especificos, postulantes, consultores, empresas, actividades, costos, tipo_instrumento,
+          costos_seguimiento, confinanciamiento_empresa, @fondo_produccion_limpia, manifestacion_de_interes,
+          nombre_tipo_instrumento, comentarios, @empresas_adheridas_fpl, auditores, codigo_tarea, tp_id
+        )
+      rescue StandardError => e
+        Rails.logger.error "=== ERROR GENERANDO FORMULARIO MODIFICACIÓN FPL (#{codigo_tarea} - TP #{tp_id}): #{e.message} ==="
+        nil
+      end
+    end
+
+    def descargar_formulario_modificacion_fpl
+      Rails.logger.info "=== [RADAR 1] INICIANDO STREAMER FORMULARIO FPL ==="
+
+      flujo = Flujo.find(params[:id])
+      @fondo_produccion_limpia = FondoProduccionLimpia.find(flujo.fondo_produccion_limpia_id)
+
+      codigo_tarea = params[:codigo_tarea].to_s.strip.upcase.presence
+      tp_id        = params[:tarea_pendiente_id].presence
+
+      if codigo_tarea.present? && !FondoProduccionLimpia::TAREAS_FORMULARIO_PDF.key?(codigo_tarea)
+        flash[:alert] = "Tarea no válida para descargar formulario PDF: #{codigo_tarea}"
+        return redirect_to(request.referer || root_path)
+      end
+
+      nombre_archivo = @fondo_produccion_limpia.nombre_archivo_formulario(codigo_tarea, tp_id)
+
+      begin
+        uploader_class = Class.new(CarrierWave::Uploader::Base) do
+          def store_dir
+            "accion/public/uploads/fondo_produccion_limpia/formulario_fpl"
+          end
+        end
+
+        uploader = uploader_class.new
+        uploader.retrieve_from_store!(nombre_archivo)
+
+        # CASO DESARROLLO / DISCO LOCAL
+        ruta_en_disco = uploader.file&.path || uploader.path
+
+        rutas_candidatas = [
+          ruta_en_disco,
+          Rails.root.join("public", "accion", "public", "uploads", "fondo_produccion_limpia", "formulario_fpl", nombre_archivo),
+          Rails.root.join("accion", "public", "uploads", "fondo_produccion_limpia", "formulario_fpl", nombre_archivo),
+          Rails.root.join("public", "uploads", "fondo_produccion_limpia", "formulario_fpl", nombre_archivo)
+        ].compact
+
+        archivo_encontrado = rutas_candidatas.find { |ruta| File.exist?(ruta) }
+
+        if archivo_encontrado
+          Rails.logger.info "=== [RADAR LOCAL] FORMULARIO FPL ENCONTRADO EN DISCO: #{archivo_encontrado} ==="
+          return send_file archivo_encontrado,
+                           type: "application/pdf",
+                           disposition: "attachment",
+                           filename: nombre_archivo
+        end
+
+        # CASO PRODUCCIÓN / AZURE (Storage Remoto)
+        url_firmada = uploader.url.to_s
+        Rails.logger.info "=== [RADAR URL REMOTA FORMULARIO FPL] #{url_firmada} ==="
+
+        if url_firmada.start_with?("http://", "https://")
+          require 'net/http'
+          uri = URI.parse(url_firmada)
+
+          existe_en_azure = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
+            http.open_timeout = 10
+            http.read_timeout = 15
+            head_res = http.request(Net::HTTP::Head.new(uri.request_uri))
+            head_res.code.to_i == 200
+          end
+
+          unless existe_en_azure
+            Rails.logger.warn "=== [RADAR AZURE 404] No existe el blob #{nombre_archivo} en Azure ==="
+            flash[:alert] = "El documento PDF (#{codigo_tarea || 'FPL'}) aún no se encuentra disponible."
+            return redirect_to(request.referer || root_path)
+          end
+
+          response.headers['Content-Type'] = "application/pdf"
+          response.headers['Content-Disposition'] = "attachment; filename=\"#{nombre_archivo}\""
+          response.headers['X-Accel-Buffering'] = 'no'
+          response.headers['Cache-Control'] = 'no-cache'
+
+          Rails.logger.info "=== [RADAR 3] ABRIENDO STREAMING DIRECTO DESDE AZURE ==="
+          self.response_body = Enumerator.new do |yielder|
+            Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
+              http.read_timeout = 600
+              request = Net::HTTP::Get.new(uri.request_uri)
+
+              http.request(request) do |azure_response|
+                if azure_response.code.to_i == 200
+                  Rails.logger.info "=== [RADAR 4] CODIGO 200 OK. ENVIANDO PDF (#{nombre_archivo}) ==="
+                  azure_response.read_body { |chunk| yielder << chunk }
+                else
+                  Rails.logger.error "=== [ERROR AZURE #{azure_response.code}] #{azure_response.read_body} ==="
+                end
+              end
+            end
+          end
+          return
+        end
+
+        flash[:alert] = "El archivo PDF (#{nombre_archivo}) no fue encontrado ni localmente ni en Azure."
+        redirect_to(request.referer || root_path)
+
+      rescue StandardError => e
+        Rails.logger.error "=== [ERROR DESCARGA FORMULARIO FPL] #{e.class}: #{e.message} ==="
+        flash[:alert] = "Error al descargar PDF: #{e.message}"
         redirect_to(request.referer || root_path)
       end
     end
@@ -7070,10 +7448,9 @@ class FondoProduccionLimpiasController < ApplicationController
     
       def set_fondo_produccion_limpia
         @tarea_pendiente = TareaPendiente.includes([:flujo]).find(params[:id])
-        @fondo_produccion_limpia = FondoProduccionLimpia.where(flujo_id: @tarea_pendiente.flujo_id).first
-        @duracion =  @fondo_produccion_limpia.duracion
-        @meses = [1,2,3,4,5,6]
-      end  
+        @fondo_produccion_limpia = FondoProduccionLimpia.find_by(flujo_id: @tarea_pendiente.flujo_id)
+        @duracion = @fondo_produccion_limpia&.duracion
+      end
 
       def send_message(tarea, user)
         u = User.find(user)
@@ -7297,8 +7674,8 @@ class FondoProduccionLimpiasController < ApplicationController
         @regiones = Region.order(id: :asc).all
       end
 
-      def set_comentarios
-        tarea_fondo = Tarea.find_by_codigo(Tarea::COD_FPL_06)
+      def get_historial_cambios(tarea)
+        tarea_fondo = Tarea.find_by_codigo(tarea)
         @comentarios = ComentarioFlujo.includes(:user).where(flujo_id: @tarea_pendiente.flujo_id, tarea_id: tarea_fondo.id)   
       end
 

@@ -300,6 +300,7 @@
             %h5.no-margin=titulo_proyecto_fpl.html_safe
             %h5.no-margin=titulo_apl.html_safe
             %h5.no-margin=datos_beneficiario_fpl.html_safe
+            %h5.no-margin=responsable_tarea.html_safe
           #tab-menu-controls.parent-nav.mb-0.mt-3{:role => "tabpanel"}
             %ul#manifestacion.nav.nav-tabs{:role => "tablist"}
               %li.nav-item
@@ -423,6 +424,8 @@
                               %th.contenido1-form Puntaje Otorgado
                               %th.contenido2-form#promedio-notas-tecnica-3
                               %th.contenido3-form
+                    %br
+                      = render 'fondo_produccion_limpias/table_historial_cambios'  
                     %br             
                     .col-12
                       .float-right

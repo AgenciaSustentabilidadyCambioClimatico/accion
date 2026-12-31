@@ -354,6 +354,20 @@ class ManifestacionDeInteresController < ApplicationController
             carga_de_representantes
             insertar_mapa_de_actores
             if manifestacion_params[:temporal]=="false" || manifestacion_params[:temporal].blank?
+              pdf = @manifestacion_de_interes.generar_pdf_inicial(manifestacion_params[:url_territorio], manifestacion_params[:url_area_influencia], manifestacion_params[:url_alternativas])
+              ## Graba comentarios en tabla comentario_flujos
+              custom_params_comentarios = {
+                cuestionario_flujos: {
+                  flujo_id: @flujo.id,
+                  user_id: @tarea_pendiente.user_id,
+                  tarea_id: @tarea&.id,
+                  comentario: "Creación"
+                }
+              }
+
+              comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+              comentario.save
+              
               @tarea_pendiente.pasar_a_siguiente_tarea 'A'
               # @tarea_pendiente.estado_tarea_pendiente_id = EstadoTareaPendiente::ENVIADA
               #revisar para optimizar con método de Adan en modelo tarea_pendiente
@@ -1055,6 +1069,36 @@ class ManifestacionDeInteresController < ApplicationController
           #DZC corrige continuación el en flujo por cumplimiento de condición 'A'
           if manifestacion_params[:temporal]=="false" || manifestacion_params[:temporal].blank?
             if manifestacion_obs_admisibilidad_params.key?(:update_obs_admisibilidad) && manifestacion_obs_admisibilidad_params[:update_obs_admisibilidad] == "true"
+
+              ## Graba comentarios en tabla comentario_flujos
+              correlativo = ComentarioFlujo.where(flujo_id: @flujo.id, tarea_id: @tarea&.id).count + 1
+
+              ordinales = {
+                1 => "1era.",
+                2 => "2da.",
+                3 => "3era.",
+                4 => "4ta.",
+                5 => "5ta.",
+                6 => "6ta.",
+                7 => "7ma.",
+                8 => "8va.",
+                9 => "9na.",
+                10 => "10ma."
+              }
+              prefijo_ordinal = ordinales[correlativo] || "#{correlativo}ta."
+
+              custom_params_comentarios = {
+                cuestionario_flujos: {
+                  flujo_id: @flujo.id,
+                  user_id: @tarea_pendiente.user_id,
+                  tarea_id: @tarea&.id,
+                  comentario: "#{prefijo_ordinal} Modificación Observaciones Técnicas"
+                }
+              }
+
+              comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+              comentario.save
+
               @tarea_pendiente.pasar_a_siguiente_tarea 'A' if manifestacion_obs_admisibilidad_params[:update_obs_admisibilidad] == "true"
 
               format.js { 
@@ -1291,6 +1335,36 @@ class ManifestacionDeInteresController < ApplicationController
           #DZC corrige continuación el en flujo por cumplimiento de condición 'A'
           if manifestacion_params[:temporal]=="false" || manifestacion_params[:temporal].blank?
             if manifestacion_obs_admisibilidad_juridica_params.key?(:update_obs_admisibilidad_juridica)
+
+              ## Graba comentarios en tabla comentario_flujos
+              correlativo = ComentarioFlujo.where(flujo_id: @flujo.id, tarea_id: @tarea&.id).count + 1
+
+              ordinales = {
+                1 => "1era.",
+                2 => "2da.",
+                3 => "3era.",
+                4 => "4ta.",
+                5 => "5ta.",
+                6 => "6ta.",
+                7 => "7ma.",
+                8 => "8va.",
+                9 => "9na.",
+                10 => "10ma."
+              }
+              prefijo_ordinal = ordinales[correlativo] || "#{correlativo}ta."
+
+              custom_params_comentarios = {
+                cuestionario_flujos: {
+                  flujo_id: @flujo.id,
+                  user_id: @tarea_pendiente.user_id,
+                  tarea_id: @tarea&.id,
+                  comentario: "#{prefijo_ordinal} Modificación Observaciones Jurídica"
+                }
+              }
+
+              comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+              comentario.save
+
               @tarea_pendiente.pasar_a_siguiente_tarea 'A' if manifestacion_obs_admisibilidad_juridica_params[:update_obs_admisibilidad_juridica] == "true"
             end
             format.js { 
@@ -1413,72 +1487,69 @@ class ManifestacionDeInteresController < ApplicationController
                 rol_id: Rol::COORDINADOR,
                 persona_id: manifestacion_pertinencia_params[:coordinador_subtipo_instrumento_id]
               })
-              #MapaDeActor.find_or_create_by({
-              #  flujo_id: @tarea_pendiente.flujo_id,
-              #  rol_id: Rol::PRENSA,
-              #  persona_id: manifestacion_pertinencia_params[:encargado_hitos_prensa_id]
-              #})
 
-              #paso los temporales de contribuyente y responsable te tarea apl-001 a definitivos
+              # Paso los temporales a definitivos
               @manifestacion_de_interes.confirmar_temporales_a_definitivos
 
               actores_desde_campo = @manifestacion_de_interes.mapa_de_actores_data.blank? ? nil : @manifestacion_de_interes.mapa_de_actores_data.map{|i| i.transform_keys!(&:to_sym).to_h}
               MapaDeActor.actualiza_tablas_mapa_actores(actores_desde_campo, @flujo, @tarea_pendiente)
 
+              # =========================================================================
+              # FPL-00 - CREACIÓN DEL FLUJO FPL ANTES DE AVANZAR LA TAREA
+              # =========================================================================
+              es_fondo = ActiveModel::Type::Boolean.new.cast(manifestacion_pertinencia_params[:fondo_produccion_limpia])
+
+              if es_fondo
+                if FondoProduccionLimpia.exists?(flujo_apl_id: @tarea_pendiente.flujo_id)
+                  Rails.logger.info "Ya existe un FondoProduccionLimpia asociado al flujo APL #{@tarea_pendiente.flujo_id}. Se omite la creación de un nuevo flujo FPL."
+                else
+                  tarea_fondo = Tarea.find_by_codigo(Tarea::COD_APL_001)
+                  postulante = TareaPendiente.find_by(tarea_id: tarea_fondo.id, flujo_id: @tarea_pendiente.flujo_id)
+
+                  flujo = Flujo.new({
+                    contribuyente_id: @manifestacion_de_interes.contribuyente_id,
+                    tipo_instrumento_id: manifestacion_pertinencia_params[:tipo_linea_seleccionada]
+                  })
+
+                  if flujo.save
+                    persona_by_user = Persona.where(user_id: postulante.user_id).first
+
+                    postulante = MapaDeActor.where(flujo_id: flujo.id, rol_id: Rol::PROPONENTE).count
+                    if postulante == 0
+                      MapaDeActor.find_or_create_by({
+                        flujo_id: flujo.id,
+                        rol_id: Rol::PROPONENTE,
+                        persona_id: persona_by_user.id
+                      })
+                    end
+                    codigo_proyecto = "Proyecto DyAPL"
+
+                    fpl = FondoProduccionLimpia.find_or_initialize_by(flujo_apl_id: @tarea_pendiente.flujo_id)
+                    fpl.flujo_id = flujo.id
+                    fpl.codigo_proyecto = codigo_proyecto
+                    fpl.save!
+
+                    flujo.update(fondo_produccion_limpia_id: fpl.id)
+
+                    # Avanzar flujo FPL si corresponde
+                    @tarea_pendiente.pasar_a_siguiente_tarea 'D'
+                  else
+                    Rails.logger.error "Error al crear flujo FPL: #{flujo.errors.full_messages.to_sentence}"
+                  end
+                end
+              end
+
+              # =========================================================================
+              # AVANCE DE TAREA APL (Ahora que FPL ya existe si correspondía)
+              # =========================================================================
               @tarea_pendiente.pasar_a_siguiente_tarea 'A'
-              #Cargar set de metas si se adherio a estandar o diagnostico.-
+
+              # Cargar set de metas si se adhirió a estándar o diagnóstico
               if @manifestacion_de_interes.estandar_de_certificacion_id.present?
                 @flujo.set_metas_acciones_by_estandar @manifestacion_de_interes.estandar_de_certificacion_id
               elsif @manifestacion_de_interes.diagnostico_id.present?
                 set_metas_by_antiguo_acuerdo @manifestacion_de_interes.diagnostico_id, @flujo
               end
-
-              #FPL-00 - SE CREA NUEVO FLUJO FPL PARA EL DIAGNOSTICO 
-              if manifestacion_pertinencia_params[:fondo_produccion_limpia] == "true"
-                #obtengo el user_id del postulante de la manifestacion de interes
-                tarea_fondo = Tarea.find_by_codigo(Tarea::COD_APL_001)
-                postulante = TareaPendiente.find_by(tarea_id: tarea_fondo.id, flujo_id: @tarea_pendiente.flujo_id)
-
-                flujo = Flujo.new({
-                  contribuyente_id: @manifestacion_de_interes.contribuyente_id, 
-                  tipo_instrumento_id: manifestacion_pertinencia_params[:tipo_linea_seleccionada] #params[:manifestacion_de_interes][:tipo_instrumento_id] 
-                })
-                if flujo.save
-                  persona_by_user = Persona.where(user_id: postulante.user_id).first
-
-                  #Se inserta en el mapa de actores al postulante
-                  mapa = MapaDeActor.find_or_create_by({
-                    flujo_id: flujo.id,
-                    rol_id: Rol::PROPONENTE, 
-                    persona_id: persona_by_user.id 
-                  })
-
-                  #SE ENVIAR EL MAIL AL RESPONSABLE  
-                  mdi = @manifestacion_de_interes
-                  
-                  #Inicia el flujo con el nombre Sin nombre
-                  codigo_proyecto = "Proyecto DyAPL"
-
-                  fpl = FondoProduccionLimpia.new({
-                    flujo_id: flujo.id,
-                    flujo_apl_id: @tarea_pendiente.flujo_id,
-                    codigo_proyecto: codigo_proyecto
-                  })
-                  fpl.save 
-
-                    #guarda el fpl id en la tabla flujo
-                    flujo.fondo_produccion_limpia_id = fpl.id
-                    flujo.save
-
-                    #envio de correo
-                    @tarea_pendiente.pasar_a_siguiente_tarea 'D'
-                    
-                  success = 'Flujo fondo de producción limpia creado correctamente.'
-                else
-                  warning = 'Usted NO puede iniciar Flujo FPL.'
-                end
-              end
-              
             when "solicita_condiciones", "realiza_observaciones", "solicita_condiciones_y_contiene_observaciones"
               @tarea_pendiente.pasar_a_siguiente_tarea 'B'
             when "no_aceptada"
@@ -1741,6 +1812,36 @@ class ManifestacionDeInteresController < ApplicationController
 
           if manifestacion_responder_pertinencia_params.key?(:update_respuesta_pertinencia)
             if @tarea_pendiente.save && manifestacion_responder_pertinencia_params[:update_respuesta_pertinencia] == "true" && @manifestacion_de_interes.temporal != "true"
+              
+              ## Graba comentarios en tabla comentario_flujos
+              correlativo = ComentarioFlujo.where(flujo_id: @flujo.id, tarea_id: @tarea&.id).count + 1
+
+              ordinales = {
+                1 => "1era.",
+                2 => "2da.",
+                3 => "3era.",
+                4 => "4ta.",
+                5 => "5ta.",
+                6 => "6ta.",
+                7 => "7ma.",
+                8 => "8va.",
+                9 => "9na.",
+                10 => "10ma."
+              }
+              prefijo_ordinal = ordinales[correlativo] || "#{correlativo}ta."
+
+              custom_params_comentarios = {
+                cuestionario_flujos: {
+                  flujo_id: @flujo.id,
+                  user_id: @tarea_pendiente.user_id,
+                  tarea_id: @tarea&.id,
+                  comentario: "#{prefijo_ordinal} Modificación a Observaciones Pertinencia y Factibilidad"
+                }
+              }
+
+              comentario = ComentarioFlujo.new(custom_params_comentarios[:cuestionario_flujos])
+              comentario.save
+              
               if @manifestacion_de_interes.resultado_pertinencia == "solicita_condiciones" || @manifestacion_de_interes.resultado_pertinencia == "solicita_condiciones_y_contiene_observaciones"
                 case @manifestacion_de_interes.acepta_condiciones_pertinencia
                 when true
@@ -2302,26 +2403,51 @@ class ManifestacionDeInteresController < ApplicationController
 
   def descargar_compilado
     require 'zip'
-    require 'open-uri'
+
     archivo_zip = Zip::OutputStream.write_buffer do |stream|
       @manifestacion_de_interes.documento_diagnosticos.each do |doc|
-        if !doc.archivo.url.nil?
-          # add file to zip
-          url = doc.archivo.url
-          nombre = File.basename(URI.parse(url).path)
+        archivo = doc.archivo
+        next if archivo.blank?
 
-          # Open and read the file from S3
-          URI.open(url) do |file_data|
-            stream.put_next_entry(nombre)
-            stream.write file_data.read
+        # 1. Determinar el nombre del archivo dentro del ZIP
+        nombre = if archivo.respond_to?(:file) && archivo.file&.filename.present?
+                  archivo.file.filename
+                elsif archivo.respond_to?(:url) && archivo.url.present?
+                  File.basename(URI.parse(archivo.url).path)
+                elsif archivo.is_a?(String)
+                  File.basename(archivo)
+                end
+
+        next if nombre.blank?
+
+        # 2. Obtener el contenido binario (Azure Blob Storage o Local)
+        contenido = nil
+
+        if archivo.respond_to?(:read) # Uploader CarrierWave (Azure / Local)
+          begin
+            contenido = archivo.read
+          rescue StandardError => e
+            Rails.logger.error "Error al leer documento de diagnóstico (ID: #{doc.id}): #{e.message}"
           end
+        elsif archivo.is_a?(String) # Ruta local manual en servidor
+          ruta_relativa = archivo.sub(%r{^/?(accion/)?public/}, '')
+          path_absoluto = Rails.root.join('public', ruta_relativa).to_s
+
+          if File.exist?(path_absoluto) && !File.directory?(path_absoluto)
+            contenido = File.binread(path_absoluto)
+          end
+        end
+
+        # 3. Inyectar entrada al ZIP si hay contenido disponible
+        if contenido.present?
+          stream.put_next_entry(nombre)
+          stream.write contenido
         end
       end
     end
+
     archivo_zip.rewind
-    # archivo_zip.read
-    #enviamos el archivo para ser descargado
-    send_data archivo_zip.sysread, type: 'application/zip', charset: "iso-8859-1", filename: "documentacion.zip"
+    send_data archivo_zip.sysread, type: 'application/zip', charset: 'iso-8859-1', filename: 'documentacion.zip'
   end
 
   def descargar_mapa_de_actores

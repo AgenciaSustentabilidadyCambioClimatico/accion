@@ -448,7 +448,11 @@ class Flujo < ApplicationRecord
         instancia = ["Única"]
       end
       # Documentos asociados funcionará como arreglo de diferentes documentos con sus datos
-      if t.tarea.codigo == Tarea::COD_APL_005
+      if t.tarea.codigo == Tarea::COD_APL_001
+        if self.manifestacion_de_interes&.pdf_inicial_existe?
+          documentos_asociados = [{nombre: "Manifestación de Interés Postulada", url: 'descargar_manifestacion_de_interes_inicial_pdf_admin_historial_instrumentos_path', parametros: [self.manifestacion_de_interes_id], metodo: true}]
+        end
+      elsif t.tarea.codigo == Tarea::COD_APL_005
         documentos_asociados = [{nombre: "Manifestación de Interés", url: 'descargar_manifestacion_pdf_archivo_admin_historial_instrumentos_path', parametros: [self.manifestacion_de_interes_id], metodo: true}]
       elsif t.tarea.codigo == Tarea::COD_APL_011
         documentos_asociados = []
@@ -664,6 +668,13 @@ class Flujo < ApplicationRecord
           tareas_validaciones_fpl_11 = true
         end
       end
+
+      if t.tarea.codigo == Tarea::COD_APL_025 || t.tarea.codigo == Tarea::COD_APL_032
+        responsable_tarea = tarea_pend.tarea.responsables_de_la_tarea(self.id)
+      else
+        responsable_tarea = [tarea_pend.user&.nombre_completo].compact.reject(&:blank?)
+      end
+
       instancias << {
         tipo_instrumento: self.tipo_instrumento.nombre,
         id_instrumento: self.id,
@@ -671,7 +682,7 @@ class Flujo < ApplicationRecord
         tarea: t.tarea,
         manifestacion_de_interes: self.manifestacion_de_interes,
         nombre_tarea: t.tarea.nombre,
-        responsables: t.tarea.responsables_de_la_tarea(self.id),
+        responsables: responsable_tarea,
         documentos_asociados: documentos_asociados,
         instancia: instancia,
         estado: estado,
@@ -820,6 +831,12 @@ class Flujo < ApplicationRecord
         end
       end
 
+      if tarea_pend.tarea.codigo == Tarea::COD_FPL_16
+        responsable_tarea = tarea_pend.tarea.responsables_de_la_tarea(self.id)
+      else
+        responsable_tarea = [tarea_pend.user&.nombre_completo].compact.reject(&:blank?)
+      end
+
       instancias << {
         tipo_instrumento: self.tipo_instrumento.nombre,
         id_instrumento: self.id,
@@ -827,7 +844,7 @@ class Flujo < ApplicationRecord
         tarea: tarea_pend.tarea,
         manifestacion_de_interes: self.manifestacion_de_interes,
         nombre_tarea: tarea_pend.tarea.nombre,
-        responsables: tarea_pend.tarea.responsables_de_la_tarea(self.id),
+        responsables: responsable_tarea,
         documentos_asociados: documentos_asociados,
         instancia: instancia,
         estado: estado,

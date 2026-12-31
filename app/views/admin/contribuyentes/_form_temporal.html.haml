@@ -54,7 +54,8 @@
                             %th.codigo-acteco=t(:código_descripción)
                             %th
                         %tbody
-                          = snf.fields_for :actividad_economica_contribuyentes, wrapper: false do |actecos|
+                          - actecos_unicos = snf.object.actividad_economica_contribuyentes.reject(&:marked_for_destruction?).uniq { |a| a.actividad_economica_id }
+                          = snf.fields_for :actividad_economica_contribuyentes, actecos_unicos, wrapper: false do |actecos|
                             -style = '';
                             -style = "display: none;" if actecos.object.marked_for_destruction?
                             %tr.fields{style: style}

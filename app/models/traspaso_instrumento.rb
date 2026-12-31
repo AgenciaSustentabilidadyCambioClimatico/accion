@@ -6,10 +6,14 @@ class TraspasoInstrumento < ApplicationRecord
 
   attr_accessor :usuario_origen, :usuario_destino, :no_fecha_retorno
 
-  enum tipo_traspaso: [ :fuera_de_oficina, :heredado ]
+  # Declaración explícita del atributo para Rails 7.2
+  attribute :tipo_traspaso, :integer # (o :string si se guarda como texto en la base de datos)
 
-  serialize :cambios_mapa_de_actores
-  serialize :cambios_tareas_pendientes
+  # Definición del enum con sintaxis de Rails 7+ y prefijo
+  enum :tipo_traspaso, [:fuera_de_oficina, :heredado]
+
+  serialize :cambios_mapa_de_actores, coder: YAML
+  serialize :cambios_tareas_pendientes, coder: YAML
 
   validates :usuario_origen, presence: true
   validates :flujo_id, presence: true
@@ -36,7 +40,7 @@ class TraspasoInstrumento < ApplicationRecord
     end
   	#Despues las tareas pendientes
     cambios_tareas_pendientes = []
-  	TareaPendiente.where(flujo_id: self.flujo_id, user_id: self.origen.id).each do |tp|
+  	TareaPendiente.where(flujo_id: self.flujo_id, user_id: self.origen.id, estado_tarea_pendiente_id: 1).each do |tp|
       cambios_tareas_pendientes << {
         persona_origen: tp.persona_id,
         usuario_origen: tp.user_id,
@@ -68,10 +72,10 @@ class TraspasoInstrumento < ApplicationRecord
       end
     end
     if self.cambios_tareas_pendientes.blank?
-      TareaPendiente.where(flujo_id: self.flujo_id, user_id: destino.id).update_all(user_id: origen.id)
+      TareaPendiente.where(flujo_id: self.flujo_id, user_id: destino.id, estado_tarea_pendiente_id: 1).update_all(user_id: origen.id)
     else
       self.cambios_tareas_pendientes.each do |cambio|
-        tp = TareaPendiente.where(flujo_id: self.flujo_id, tarea_id: cambio[:tarea_id], user_id: cambio[:usuario_destino])
+        tp = TareaPendiente.where(flujo_id: self.flujo_id, tarea_id: cambio[:tarea_id], user_id: cambio[:usuario_destino], estado_tarea_pendiente_id: 1)
         actualizacion = {user_id: cambio[:usuario_origen]}
         if !cambio[:persona_origen].blank?
           tp = tp.where(persona_id: cambio[:persona_destino])

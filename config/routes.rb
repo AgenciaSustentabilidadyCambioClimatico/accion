@@ -1,3 +1,6 @@
+# Requerir interfaz web de Sidekiq si no está en otro inicializador
+require 'sidekiq/web'
+
 Rails.application.routes.draw do     
   health_check_routes
 # path_names = { sign_in: 'login', sign_out: 'logout' }
@@ -32,9 +35,11 @@ Rails.application.routes.draw do
     patch 'users' => 'admin/registrations#update', :as => 'user_registration'
     authenticated :user do
       root :to => "home#index", :as => "authenticated_user_home"
+    end
+    #Acceso exclusivo a Sidekiq solo para administradores
+    authenticate :user, ->(u) { u.is_admin? } do
       mount Sidekiq::Web => "/sidekiq"
     end
-    #root to: 'devise/sessions#new'
     root :to => "home#index"
   end
 
@@ -294,6 +299,8 @@ Rails.application.routes.draw do
   #Descargar postulación
   get ':id/descargar_formulario_fpl', to: "fondo_produccion_limpias#descargar_formulario_fpl", as: :descargar_formulario_fpl_fondo_produccion_limpia
 
+  # Descargar postulación modificada asociada a tarea_pendiente
+  get ':id/descargar_formulario_modificacion_fpl(/:codigo_tarea)(/:tarea_pendiente_id)', to: 'fondo_produccion_limpias#descargar_formulario_modificacion_fpl', as: :descargar_formulario_modificacion_fpl_fondo_produccion_limpia
 
   #Tarea FPL-02
   get ':id/revisor', to: "fondo_produccion_limpias#revisor", as: :revisor_fondo_produccion_limpia
@@ -634,6 +641,7 @@ Rails.application.routes.draw do
         get ':manifestacion_de_interes_id/descargar_respuesta_encuesta/:tarea_id', to: "historial_instrumentos#descargar_respuesta_encuesta", as: :descargar_respuesta_encuesta
         get ':manifestacion_de_interes_id/descargar_respuesta_encuesta_auditoria/:tarea_id/:auditoria_id', to: "historial_instrumentos#descargar_respuesta_encuesta_auditoria", as: :descargar_respuesta_encuesta_auditoria
         get ':manifestacion_de_interes_id/descargar_manifestacion_pdf', to: "historial_instrumentos#descargar_manifestacion_pdf", as: :descargar_manifestacion_pdf
+        get ':manifestacion_de_interes_id/descargar_manifestacion_de_interes_inicial_pdf', to: "historial_instrumentos#descargar_manifestacion_de_interes_inicial_pdf", as: :descargar_manifestacion_de_interes_inicial_pdf
         get ':manifestacion_de_interes_id/descargar_manifestacion_pdf_archivo', to: "historial_instrumentos#descargar_manifestacion_pdf_archivo", as: :descargar_manifestacion_pdf_archivo
         get ':manifestacion_de_interes_id/descargar_informe_acuerdo_pdf', to: "historial_instrumentos#descargar_informe_acuerdo_pdf", as: :descargar_informe_acuerdo_pdf
       end

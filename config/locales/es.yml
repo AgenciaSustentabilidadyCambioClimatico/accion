@@ -1332,8 +1332,8 @@ es:
   actualizar_listado_de_actores_set_metas_y_acciones_auditorías_y_plazos: Actualizar listado de actores, set de metas y acciones, auditorías y plazos
   metas_acciones_definidas_posterioridad_firma_parentesis: Metas y acciones definidas con posterioridad a la firma (Solo si el Acuerdo establece un mecanismo para ello)
   acta_de_reunión: Acta de reunión
-  desde_firma_acuerdo_apl_023: Firma Acuerdo
-  desde_aprobación_de_la_adhesión_apl_023: Aprobación Adhesión
+  desde_firma_acuerdo_apl_023: Desde resolución ASCC que aprueba APL
+  desde_aprobacion_de_la_adhesion_apl_023: Desde Aprobación de la Adhesión
   vigencia_acuerdo: Vigencia Acuerdo
   vigencia_acuerdo_anios: Vigencia Acuerdo (años)
   plazos_de_implementación_y_certificación_se_miden_desde: Plazos de implementación y certificación se miden desde
@@ -1576,6 +1576,7 @@ es:
   datos_rendicion: Datos de Rendición
   cron_list: "<ol><li>minuto (0-59)</li><li>hora (0-23)<li>día del mes (1-31)</li><li>mes (1-12)</li><li>día de la semana (0-6 donde 0=Domingo)</li></ol>"
   crea_nuevo_flujo_fpl: Crea nuevo flujo FPL
+  registro_de_creación_y_modificaciones: Registro de creación y modificaciones
   helpers:
     submit:
       create: "Agregar %{model}"

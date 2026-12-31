@@ -5,7 +5,8 @@
         = link_to t(:back), admin_gestionar_mis_instrumentos_path, class: 'btn btn-sm btn-warning float-right m-1' 
         %h5.no-margin=titulo_instrumento.html_safe
         %h5.no-margin=titulo_acuerdo.html_safe
-        %h5.no-margin=datos_beneficiario.html_safe            
+        %h5.no-margin=datos_beneficiario.html_safe
+        %h5.no-margin=responsable_tarea.html_safe            
       .card-body
         %h5.m-0.float-left
           = t(:lista_de_, items: t(:acciones).downcase)

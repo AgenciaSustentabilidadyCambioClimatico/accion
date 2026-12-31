@@ -49,7 +49,8 @@
       method: 'POST',
       body: formData,
       headers: {
-        'X-CSRF-Token': $('meta[name="csrf-token"]').attr('content')
+        'X-CSRF-Token': $('meta[name="csrf-token"]').attr('content'),
+        'X-Requested-With': 'XMLHttpRequest'
       }
     })
     .then(async response => {
@@ -154,6 +155,7 @@
             %h5.no-margin=titulo_proyecto_fpl.html_safe
             %h5.no-margin=titulo_apl.html_safe
             %h5.no-margin=datos_beneficiario_fpl.html_safe
+            %h5.no-margin=responsable_tarea.html_safe
         .card-header
           %h5.no-margin=t(:adjuntar_resolucion_contrato)
         .card-body
